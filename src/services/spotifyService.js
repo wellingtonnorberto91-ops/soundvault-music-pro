@@ -137,17 +137,8 @@ async function searchTracks(query, limit = 20) {
   }
 }
 
-/**
- * Resolve um link do Spotify (Faixa, Álbum ou Playlist)
- */
 async function resolveSpotifyUrl(spotifyUrl) {
   try {
-    const token = await getSpotifyAccessToken();
-    if (!token) throw new Error('Não foi possível autenticar na API do Spotify.');
-
-    // Ex: https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT
-    // Ex: https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
-    // Ex: https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa
     const match = spotifyUrl.match(/open\.spotify\.com\/(track|playlist|album)\/([a-zA-Z0-9]+)/);
     if (!match) {
       throw new Error('Link do Spotify inválido. Utilize um link de faixa, álbum ou playlist.');
@@ -155,6 +146,45 @@ async function resolveSpotifyUrl(spotifyUrl) {
 
     const type = match[1];
     const id = match[2];
+
+    const token = await getSpotifyAccessToken();
+    if (!token) {
+      // Fallback resiliente via OEmbed público do Spotify (não requer token)
+      try {
+        const oembedRes = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(spotifyUrl)}`);
+        if (oembedRes.ok) {
+          const oembedData = await oembedRes.json();
+          return {
+            type,
+            id,
+            title: oembedData.title || 'Faixa Spotify',
+            cover: oembedData.thumbnail_url || '',
+            description: `Importado do Spotify: ${oembedData.title}`,
+            tracks: [
+              {
+                id: `sp_${id}`,
+                title: oembedData.title,
+                artist: oembedData.author_name || 'Spotify Artist',
+                album: oembedData.title,
+                albumCover: oembedData.thumbnail_url || '',
+                albumCoverThumb: oembedData.thumbnail_url || '',
+                duration: 210,
+                durationFormatted: '3:30',
+                previewUrl: '',
+                spotifyUrl,
+                explicitLyrics: false,
+                popularity: 80,
+                source: 'Spotify',
+                sources: ['Spotify']
+              }
+            ]
+          };
+        }
+      } catch (oembedErr) {
+        console.warn('[SpotifyService] OEmbed fallback erro:', oembedErr.message);
+      }
+      throw new Error('Não foi possível autenticar na API do Spotify. Você pode configurar SPOTIFY_CLIENT_ID no arquivo .env.');
+    }
 
     if (type === 'track') {
       const res = await fetch(`https://api.spotify.com/v1/tracks/${id}?market=BR`, {
