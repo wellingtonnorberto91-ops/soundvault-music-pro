@@ -369,12 +369,32 @@ function setSearchMode(mode) {
   });
 
   if (mode === 'unified') {
-    DOM.searchInput.placeholder = 'Digite o nome de uma música, artista ou trecho (ex: Die With A Smile, Queen, Coldplay)...';
+    DOM.searchInput.placeholder = 'Buscar simultaneamente nos 4 motores (Deezer, Apple Music, Spotify e YouTube)...';
     DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar (4 Motores)';
     DOM.genresSection.style.display = 'block';
+  } else if (mode === 'spotify') {
+    DOM.searchInput.placeholder = 'Cole o link de uma música, álbum ou playlist do Spotify (ex: https://open.spotify.com/playlist/...)...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Spotify';
+    DOM.genresSection.style.display = 'none';
+  } else if (mode === 'deezer') {
+    DOM.searchInput.placeholder = 'Digite para pesquisar no catálogo oficial do Deezer...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Deezer';
+    DOM.genresSection.style.display = 'none';
+  } else if (mode === 'apple') {
+    DOM.searchInput.placeholder = 'Digite para pesquisar no catálogo Apple Music (iTunes HD)...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Apple Music';
+    DOM.genresSection.style.display = 'none';
+  } else if (mode === 'youtube') {
+    DOM.searchInput.placeholder = 'Digite para buscar raridades, remixes, versões ao vivo e animes no YouTube...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar YouTube';
+    DOM.genresSection.style.display = 'none';
   } else if (mode === 'artist') {
-    DOM.searchInput.placeholder = 'Digite o nome do artista para listar todas as músicas (ex: Queen, Alok, Anitta, Beatles)...';
+    DOM.searchInput.placeholder = 'Digite o nome do artista para listar discografia completa...';
     DOM.artistSuggestions.style.display = 'flex';
     DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Artista';
     DOM.genresSection.style.display = 'block';
@@ -384,16 +404,6 @@ function setSearchMode(mode) {
     DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Filtrar Estilo';
     DOM.genresSection.style.display = 'block';
     DOM.genresSection.scrollIntoView({ behavior: 'smooth' });
-  } else if (mode === 'youtube') {
-    DOM.searchInput.placeholder = 'Digite para buscar raridades, remixes, versões ao vivo, animes e trilhas no YouTube...';
-    DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar YouTube';
-    DOM.genresSection.style.display = 'none';
-  } else if (mode === 'spotify') {
-    DOM.searchInput.placeholder = 'Cole o link de uma música, álbum ou playlist do Spotify (ex: https://open.spotify.com/playlist/...)...';
-    DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Spotify';
-    DOM.genresSection.style.display = 'none';
   }
 
   DOM.searchInput.focus();
