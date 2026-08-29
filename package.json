@@ -6,8 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "desktop": "electron main.electron.js",
-    "electron": "electron main.electron.js",
+    "desktop": ".\\node_modules\\electron\\dist\\electron.exe main.electron.js",
+    "electron": ".\\node_modules\\electron\\dist\\electron.exe main.electron.js",
     "test": "node test/api.test.js"
   },
   "keywords": [
