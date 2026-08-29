@@ -619,40 +619,7 @@ async function searchUnified(query, limit = 50) {
   let artistData = null;
   const trackMap = new Map();
 
-  // 1. Identifica se há correspondência de artista
-  if (deezerArtistRes.status === 'fulfilled' && deezerArtistRes.value?.data?.length > 0) {
-    const candidates = deezerArtistRes.value.data.slice();
-    candidates.sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
-    
-    const exact = candidates.find(c => cleanStringForMatch(c.name) === queryClean);
-    const candidate = exact || candidates[0];
-
-    if (candidate) {
-      artistData = {
-        id: String(candidate.id),
-        name: candidate.name,
-        picture: candidate.picture_big || candidate.picture_medium || candidate.picture,
-        nbFan: candidate.nb_fan || 0,
-        link: candidate.link
-      };
-
-      // Se for artista identificado, busca o Top oficial para enriquecer o topo da lista
-      try {
-        const topRes = await fetch(`https://api.deezer.com/artist/${candidate.id}/top?limit=50`);
-        if (topRes.ok) {
-          const topJson = await topRes.json();
-          if (topJson.data) {
-            topJson.data.forEach(t => {
-              const key = generateMatchKey(t.title, candidate.name);
-              trackMap.set(key, normalizeDeezerTrack(t));
-            });
-          }
-        }
-      } catch (_) {}
-    }
-  }
-
-  // 2. Processa Deezer Tracks
+  // 1. Processa Deezer Tracks
   if (deezerTracksRes.status === 'fulfilled' && deezerTracksRes.value?.data) {
     deezerTracksRes.value.data.forEach(t => {
       const key = generateMatchKey(t.title, t.artist?.name);
@@ -662,7 +629,7 @@ async function searchUnified(query, limit = 50) {
     });
   }
 
-  // 3. Processa Apple Music / iTunes Tracks
+  // 2. Processa Apple Music / iTunes Tracks
   if (itunesRes.status === 'fulfilled' && itunesRes.value?.results) {
     itunesRes.value.results.forEach(t => {
       const key = generateMatchKey(t.trackName, t.artistName);
@@ -679,7 +646,7 @@ async function searchUnified(query, limit = 50) {
     });
   }
 
-  // 4. Processa Spotify API Tracks
+  // 3. Processa Spotify API Tracks
   if (spotifyTracksRes.status === 'fulfilled' && Array.isArray(spotifyTracksRes.value)) {
     spotifyTracksRes.value.forEach(st => {
       const key = generateMatchKey(st.title, st.artist);
@@ -694,7 +661,7 @@ async function searchUnified(query, limit = 50) {
     });
   }
 
-  // 5. Processa YouTube Universal Tracks
+  // 4. Processa YouTube Universal Tracks
   if (ytRes.status === 'fulfilled' && ytRes.value?.videos) {
     const ytVideos = ytRes.value.videos.slice(0, 25);
     ytVideos.forEach(v => {
@@ -713,7 +680,64 @@ async function searchUnified(query, limit = 50) {
     });
   }
 
-  // 5. Pontuação de Relevância Inteligente
+  // 5. Inteligência de Desambiguação: É Busca por MÚSICA ou Busca por ARTISTA?
+  const tracksArray = Array.from(trackMap.values());
+  const exactSongMatches = tracksArray.filter(t => cleanStringForMatch(t.title || '') === queryClean);
+  const hasExactSongMatch = exactSongMatches.length > 0;
+
+  artistData = null;
+
+  if (deezerArtistRes.status === 'fulfilled' && deezerArtistRes.value?.data?.length > 0) {
+    const candidates = deezerArtistRes.value.data.slice();
+    const exactArtist = candidates.find(c => cleanStringForMatch(c.name) === queryClean);
+
+    if (exactArtist) {
+      const fanCount = exactArtist.nb_fan || 0;
+      const isDominantArtist = hasExactSongMatch ? (fanCount >= 500000) : (fanCount >= 1000 || candidates.length === 1);
+
+      if (isDominantArtist) {
+        artistData = {
+          id: String(exactArtist.id),
+          name: exactArtist.name,
+          picture: exactArtist.picture_big || exactArtist.picture_medium || exactArtist.picture,
+          nbFan: fanCount,
+          link: exactArtist.link
+        };
+
+        try {
+          const topRes = await fetch(`https://api.deezer.com/artist/${exactArtist.id}/top?limit=50`);
+          if (topRes.ok) {
+            const topJson = await topRes.json();
+            if (topJson.data) {
+              topJson.data.forEach(t => {
+                const key = generateMatchKey(t.title, exactArtist.name);
+                if (!trackMap.has(key)) {
+                  trackMap.set(key, normalizeDeezerTrack(t));
+                }
+              });
+            }
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
+  // Se ainda não identificou artista pelo endpoint de artistas, verifica se as faixas retornadas pertencem a um artista com este nome exato
+  if (!artistData && deezerTracksRes.status === 'fulfilled' && deezerTracksRes.value?.data?.length > 0) {
+    const trackWithExactArtist = deezerTracksRes.value.data.find(t => t.artist && cleanStringForMatch(t.artist.name) === queryClean);
+    if (trackWithExactArtist && trackWithExactArtist.artist) {
+      const art = trackWithExactArtist.artist;
+      artistData = {
+        id: String(art.id),
+        name: art.name,
+        picture: art.picture_big || art.picture_medium || art.picture,
+        nbFan: 0,
+        link: art.link
+      };
+    }
+  }
+
+  // 6. Pontuação de Relevância Inteligente
   const queryWords = cleanQuery.toLowerCase().split(/\s+/).filter(w => w.length > 1);
 
   const mergedTracks = Array.from(trackMap.values())
@@ -721,25 +745,48 @@ async function searchUnified(query, limit = 50) {
       let score = track.rank || 0;
       const titleClean = cleanStringForMatch(track.title || '');
       const artistClean = cleanStringForMatch(track.artist || '');
+      const titleLower = (track.title || '').toLowerCase();
 
-      // Se o termo pesquisado é o nome do artista, dá PRIORIDADE ABSOLUTA para músicas DESTE artista
-      if (artistClean === queryClean || (artistData && artistClean === cleanStringForMatch(artistData.name))) {
+      // PRIORIDADE #1: Título Exato da Música (ex: "Bohemian Rhapsody", "Die With A Smile", "Hotel California")
+      if (titleClean === queryClean) {
+        score += 5000000;
+      } else if (titleClean.startsWith(queryClean)) {
+        score += 3500000;
+      } else if (titleClean.includes(queryClean)) {
+        score += 2500000;
+      }
+
+      // PRIORIDADE #2: Nome do Artista (quando a busca é por artista)
+      if (artistData && artistClean === cleanStringForMatch(artistData.name)) {
+        score += 3000000;
+      } else if (artistClean === queryClean) {
         score += 2000000;
       } else if (artistClean.includes(queryClean)) {
         score += 1000000;
       }
 
-      // Se for título exato
-      if (titleClean === queryClean) {
-        score += 800000;
+      // PRIORIDADE #3: Todas as palavras no título da música
+      const matchAllWordsInTitle = queryWords.every(w => titleLower.includes(w));
+      if (matchAllWordsInTitle) {
+        score += 1800000;
       }
 
-      // Bônus se contiver as palavras da busca
-      const matchAllWords = queryWords.every(w => (track.title || '').toLowerCase().includes(w) || (track.artist || '').toLowerCase().includes(w));
-      if (matchAllWords) score += 300000;
+      // Bônus se contiver palavras da busca entre título e artista
+      const matchAllWords = queryWords.every(w => titleLower.includes(w) || (track.artist || '').toLowerCase().includes(w));
+      if (matchAllWords) {
+        score += 500000;
+      }
 
-      // Bônus por presença em múltiplas fontes
-      score += (track.sources.length - 1) * 100000;
+      // Bônus por presença em múltiplos motores (Deezer, Apple, Spotify, YouTube)
+      score += (track.sources.length - 1) * 200000;
+
+      // Penalizações para covers/karaokês se o usuário não pediu explicitamente
+      if (!queryWords.includes('karaoke') && titleLower.includes('karaoke')) {
+        score -= 3000000;
+      }
+      if (!queryWords.includes('tribute') && titleLower.includes('tribute')) {
+        score -= 2000000;
+      }
 
       track.calculatedScore = score;
       return track;

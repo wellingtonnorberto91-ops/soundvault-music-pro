@@ -54,6 +54,19 @@ async function runTests() {
     queenTrack = result.tracks[0];
   });
 
+  // 2.1 Teste de Busca Específica por Nome de Música ("Die With A Smile" e "Bohemian Rhapsody")
+  await test('2.1 Busca Unificada por Nome de Música ("Die With A Smile" e "Bohemian Rhapsody")', async () => {
+    const resSong1 = await musicService.searchUnified('Die With A Smile', 5);
+    assert(resSong1.tracks && resSong1.tracks.length > 0, 'Deve retornar faixas');
+    assert(resSong1.tracks[0].title.toLowerCase().includes('die with a smile'), 'Primeira faixa deve ser Die With A Smile');
+    assert.strictEqual(resSong1.artist, null, 'Busca por música não deve fixar perfil de artista incorreto');
+
+    const resSong2 = await musicService.searchUnified('Bohemian Rhapsody', 5);
+    assert(resSong2.tracks && resSong2.tracks.length > 0, 'Deve retornar faixas');
+    assert(resSong2.tracks[0].title.toLowerCase().includes('bohemian rhapsody'), 'Primeira faixa deve ser Bohemian Rhapsody');
+    assert.strictEqual(resSong2.artist, null, 'Busca por música não deve fixar perfil de artista incorreto');
+  });
+
   // 3. Teste de Busca Especializada de Artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)
   await test('3. Busca Especializada de Artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)', async () => {
     // Dream Theater
