@@ -46,7 +46,7 @@ async function getSpotifyAccessToken() {
         }
       }
     } catch (err) {
-      console.warn('[SpotifyService] Erro com credenciais personalizadas, usando token anônimo:', err.message);
+      if (process.env.DEBUG) console.warn('[SpotifyService] Erro com credenciais personalizadas:', err.message);
     }
   }
 
@@ -68,7 +68,7 @@ async function getSpotifyAccessToken() {
       }
     }
   } catch (err) {
-    console.warn('[SpotifyService] Erro ao obter token web anônimo:', err.message);
+    if (process.env.DEBUG) console.warn('[SpotifyService] Erro ao obter token web anônimo:', err.message);
   }
 
   return null;

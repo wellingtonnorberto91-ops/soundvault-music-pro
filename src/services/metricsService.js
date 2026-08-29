@@ -149,7 +149,7 @@ function getUserProfile() {
 
   return {
     user: {
-      name: 'Wellington (Audiófilo PRO)',
+      name: 'Wellington Norberto',
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80',
       level: localTracks.length >= 10 ? 'Mestre do Som' : localTracks.length >= 3 ? 'Colecionador Ouro' : 'Entusiasta',
       storagePath: downloadService.MUSIC_FOLDER

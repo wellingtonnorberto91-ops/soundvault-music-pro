@@ -1,0 +1,4 @@
+# Normalização de finais de linha automática no Git
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

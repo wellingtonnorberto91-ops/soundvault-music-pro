@@ -18,7 +18,12 @@
     "search",
     "player"
   ],
-  "author": "Antigravity Dev",
+  "author": "Wellington Norberto (https://github.com/wellingtonnorberto91-ops)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wellingtonnorberto91-ops/soundvault-music-pro.git"
+  },
+  "homepage": "https://soundvault-music-app.web.app",
   "license": "MIT",
   "dependencies": {
     "cors": "^2.8.5",
