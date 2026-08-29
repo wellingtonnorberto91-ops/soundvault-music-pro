@@ -111,19 +111,29 @@ Comando de Execução: `node test/api.test.js`
 
 ---
 
-## 6. 🚀 Como Usar as Novas Versões
+---
 
-### 🖥️ 1. Como usar no Computador (Versão Desktop Instalável):
-- **Criar atalho na Área de Trabalho:** Dê um duplo-clique no arquivo [`Criar-Atalho-Area-De-Trabalho.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/Criar-Atalho-Area-De-Trabalho.bat).
-- **Iniciar o App Desktop diretamente:** Dê um duplo-clique em [`SoundVault-Desktop.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/SoundVault-Desktop.bat) ou execute no terminal:
-  ```bash
-  npm run desktop
-  ```
+## 7. 🟢 Fase 14 — Integração Spotify, Métricas de Perfil, Git & Firebase
 
-### 📱 2. Como usar no Celular (Android e iOS):
-- Abra o endereço local do seu PC no navegador do celular (ex: `http://SEU_IP:3000` ou pelo navegador no PC `http://localhost:3000`).
-- Toque no botão **"📲 Instalar App"** que surge no banner superior ou no menu do navegador escolha **"Adicionar à tela inicial"** / **"Instalar Aplicativo"**.
-- O app será instalado com ícone próprio na grade de aplicativos do celular, funcionando em tela cheia e com controles na tela de bloqueio!
+1. **Integração com a API do Spotify:**
+   - Implementado [`src/services/spotifyService.js`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/src/services/spotifyService.js) com suporte híbrido (Token anônimo automático + suporte opcional para `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`).
+   - Resolução inteligente de links de faixas, álbuns e playlists (`open.spotify.com/playlist/...`, `open.spotify.com/track/...`).
+   - Badge visual verde `#1db954` nos cards identificando músicas provenientes do Spotify.
+
+2. **Dashboard de Métricas e Perfil de Usuário:**
+   - Criado [`src/services/metricsService.js`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/src/services/metricsService.js) para análise do acervo em `C:\Users\welli\Music`.
+   - Monitoramento de espaço em disco (MB/GB), contagem de faixas, cálculo de média por faixa e percentual em 320kbps MP3 de alta fidelidade.
+   - Sistema de Badges & Conquistas de Audiófilo (*Audiófilo 320kbps*, *Colecionador Master*, *Lenda do Rock*, *Explorador Musical*).
+   - Painel interativo adicionado na nova aba **"📊 Perfil & Métricas"** do aplicativo.
+
+3. **Repositório Git & Configuração do Firebase:**
+   - Repositório Git local inicializado com `.gitignore` completo.
+   - Commits registrados cobrindo todo o ecossistema Desktop, Mobile PWA, Backend, Spotify e Métricas.
+   - Criados [`firebase.json`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/firebase.json) e [`deploy-firebase.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/deploy-firebase.bat) para publicação no Firebase Hosting com 1 clique.
+
+4. **Suíte de Testes Automatizados:**
+   - 12/12 testes executados com 100% de aprovação.
 
 ---
 *Memorial registrado e validado em 29/08/2026.*
+
