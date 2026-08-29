@@ -1,0 +1,129 @@
+# 📜 MEMORIAL DESCRITIVO DE AÇÕES E EVOLUÇÃO DO PROJETO
+
+**Projeto:** SoundVault MP3 — Aplicação Full-Stack Multiplataforma (Desktop PC & Mobile App)  
+**Diretório do Projeto:** `c:\Users\welli\OneDrive\Documentos\Antigravit\&songs`  
+**Pasta de Armazenamento Local:** `C:\Users\welli\Music`  
+**Data da Última Atualização:** 29 de Agosto de 2026  
+**Status Atual:** 100% Funcional, Testado e Homologado  
+
+---
+
+## 1. 🎯 Objetivo Geral do Projeto
+
+Desenvolver uma aplicação de ponta com **arquitetura multiplataforma** dividida em:
+1. **Versão Desktop Instalável para Computadores**: Aplicativo nativo Windows com Electron, aceleração de hardware, atalho na Área de Trabalho (`SoundVault-Desktop.bat`) e controle direto da pasta `C:\Users\welli\Music`.
+2. **Versão Mobile Instalável (Android e iOS)**: Progressive Web App (PWA Pro) com `manifest.json`, `sw.js` (Service Worker para modo offline e carregamento ultra-rápido), controles de reprodução na tela de bloqueio (`navigator.mediaSession`) e botão de instalação com 1 toque.
+3. **Motor Universal Multi-Fontes**: Busca combinada em Deezer, Apple Music / iTunes e YouTube com download integral em MP3 (320kbps).
+
+---
+
+## 2. 🏗️ Arquitetura e Tecnologias Empregadas
+
+| Camada / Versão | Tecnologia / Padrão | Finalidade |
+| :--- | :--- | :--- |
+| **Versão Desktop (PC)** | Electron (v44+), Node.js, Batch Scripts | Aplicativo de desktop nativo para Windows sem abrir navegador manual |
+| **Versão Mobile** | PWA (Progressive Web App), Service Worker (`sw.js`), `manifest.json` | Instalação na tela de início do celular (Android/iOS) com suporte offline |
+| **Mobile Lockscreen** | `navigator.mediaSession` API | Título, artista, capa e botões de play/pause na tela de bloqueio e fones bluetooth |
+| **Backend** | Node.js (v24.15.0) & Express (v4.21.2) | Servidor HTTP RESTful, streaming e motor multi-fontes |
+| **Motor Multi-Fontes** | Deezer API + Apple Music (iTunes) + YouTube Search (`yt-search`) | Pesquisa simultânea nas 3 maiores plataformas do mundo com fusão e deduplicação |
+| **Pasta de Músicas** | `C:\Users\welli\Music` | Armazenamento definitivo de todas as músicas baixadas |
+| **Frontend** | HTML5 Semântico, CSS3 Moderno (Glassmorphism), JavaScript Vanilla (ES6+) | Interface responsiva com badges de procedência, player e reatividade |
+| **Downloads Integrais**| `yt-search`, `yt-dlp-wrap` & `ffmpeg-static` | Localização e extração de áudio integral de alta fidelidade (MP3 320kbps / 3-25+ MB) |
+| **Gestão de Tráfego**| Fila Concorrente Controlada & SSE | Processamento de downloads em fila (máx 2 simultâneos) com alerta visual de tráfego |
+| **Integridade** | Validador de Tamanho e Formato (`>= 1 MB`) | Limpeza automática de arquivos incompletos e sincronização em tempo real |
+| **Testes** | Suíte Automatizada Nativa (`node test/api.test.js`) | Validação contínua com 10 testes automatizados |
+
+---
+
+## 3. ⏱️ Histórico Cronológico de Ações e Implementações (Fases 1 a 13)
+
+### 🔹 Fases 1 a 12: Motor de Busca Multi-Fontes, Artistas e Downloads
+- Implementação de streaming, download em 320kbps, armazenamento em `C:\Users\welli\Music`, validação de integridade, gestão de tráfego, busca multi-fontes e catálogo expandido de artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado, etc.).
+
+---
+
+### 🔹 Fase 13: Aplicativo Desktop Instalável (PC) & Versão Mobile (PWA)
+- **Versão Desktop para Computadores**:
+  - Implementado `main.electron.js` configurado com aceleração de hardware, janela moderna (`1280x860`), menu de aplicação limpo e backend Express embutido.
+  - Criado o script executável [`SoundVault-Desktop.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/SoundVault-Desktop.bat) para iniciar o app com 1 duplo-clique.
+  - Criado o script instalador [`Criar-Atalho-Area-De-Trabalho.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/Criar-Atalho-Area-De-Trabalho.bat) que adiciona automaticamente o atalho *"SoundVault MP3 PRO"* na Área de Trabalho do Windows.
+- **Versão Mobile Instalável (Android & iOS)**:
+  - Criado [`public/manifest.json`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/public/manifest.json) com `display: "standalone"`, tema `#8b5cf6` e ícones de 192x192 e 512x512.
+  - Criado [`public/sw.js`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/public/sw.js) (Service Worker) com cache inteligente e modo offline.
+  - Adicionado banner superior e botão no header *"📲 Instalar App"* que aciona a instalação nativa do Android/iOS/Chrome.
+  - Integrada a API `navigator.mediaSession` para exibição de capa, nome da faixa e controles de play/pause na tela de bloqueio e centrais de notificação de smartphones.
+
+---
+
+## 4. 📡 Mapeamento de Rotas da API RESTful
+
+| Método | Endpoint | Parâmetros | Descrição |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/manifest.json` | — | Manifesto oficial de PWA para instalação no celular e PC |
+| `GET` | `/sw.js` | — | Service Worker para modo offline e aceleração de cache |
+| `GET` | `/api/genres` | — | Lista todos os estilos e gêneros musicais com capas |
+| `GET` | `/api/genre/:genreId/artists` | `genreId` (path) | Retorna todos os artistas autênticos do gênero selecionado |
+| `GET` | `/api/artists/search` | `q` (query), `limit` | Pesquisa especializada de artistas em múltiplas bases |
+| `GET` | `/api/artist/tracks` | `name` ou `id` (query) | Retorna discografia autêntica consolidada nas 3 fontes |
+| `GET` | `/api/search` | `q` (query), `limit` | Busca unificada multi-fontes (Deezer + Apple Music + YouTube) |
+| `GET` | `/api/stream/yt/:videoId` | `videoId` (path) | Streaming direto de áudio do YouTube para o player web |
+| `POST` | `/api/download/auto` | `track` (JSON body) | Enfileira e extrai áudio integral (320kbps MP3) para `C:\Users\welli\Music` |
+| `POST` | `/api/download/batch` | `tracks` (Array body) | Dispara o download em lote com fila inteligente |
+| `GET` | `/api/download/progress/:id`| `trackId` (path) | Stream SSE com progresso e status em tempo real |
+| `GET` | `/api/download/direct` | `url`, `title`, `artist` | Fornece stream direto de download para o navegador |
+| `GET` | `/api/downloads/traffic` | — | Retorna status de tráfego da fila (ativos, pendentes, sobrecarga) |
+| `POST` | `/api/downloads/verify` | — | Executa verificação de integridade e limpeza de faixas incompletas |
+| `GET` | `/api/downloads/list` | — | Lista os arquivos MP3 completos salvos em `C:\Users\welli\Music` |
+| `GET` | `/api/downloads/stream/:file`| `fileName` (path) | Permite ouvir via streaming as músicas salvas no PC |
+| `DELETE`| `/api/downloads/:fileName` | `fileName` (path) | Exclui fisicamente uma música da pasta |
+| `POST` | `/api/downloads/open-folder` | — | Abre `C:\Users\welli\Music` no Windows Explorer |
+
+---
+
+## 5. 🧪 Relatório da Suíte de Testes Automatizados
+
+Comando de Execução: `node test/api.test.js`
+
+```text
+====================================================
+🧪  Iniciando Suíte de Testes Automatizados SoundVault
+====================================================
+
+⏳ Testando: 1. Listar estilos/gêneros musicais populares... ✅ PASSOU
+⏳ Testando: 2. Busca Unificada por Nome de Artista ("Queen")... ✅ PASSOU
+⏳ Testando: 3. Busca Especializada de Artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)... ✅ PASSOU
+⏳ Testando: 4. Motor de Busca Multi-Fontes (Lady Gaga & Bruno Mars, Dragon Ball GT, Remixes)... ✅ PASSOU
+⏳ Testando: 5. Catálogo de Artistas Autênticos por Gênero (Rock com Dream Theater, Van Halen, etc.)... ✅ PASSOU
+⏳ Testando: 6. Discografia autêntica de artista ("Coldplay")... ✅ PASSOU
+⏳ Testando: 7. Destino de salvamento e verificação de integridade... 
+      [Pasta ativa: C:\Users\welli\Music]
+✅ PASSOU
+⏳ Testando: 8. Download de Áudio Completo (faixa integral > 1 MB)... 
+      [Tamanho do arquivo gravado: 9.78 MB (10258173 bytes)]
+✅ PASSOU
+⏳ Testando: 9. Gerenciador de tráfego e listagem de faixas salvas... ✅ PASSOU
+⏳ Testando: 10. Exclusão de arquivo de teste... ✅ PASSOU
+
+====================================================
+📊  Resultados: 10 passaram, 0 falharam. (100% de sucesso)
+====================================================
+```
+
+---
+
+## 6. 🚀 Como Usar as Novas Versões
+
+### 🖥️ 1. Como usar no Computador (Versão Desktop Instalável):
+- **Criar atalho na Área de Trabalho:** Dê um duplo-clique no arquivo [`Criar-Atalho-Area-De-Trabalho.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/Criar-Atalho-Area-De-Trabalho.bat).
+- **Iniciar o App Desktop diretamente:** Dê um duplo-clique em [`SoundVault-Desktop.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/SoundVault-Desktop.bat) ou execute no terminal:
+  ```bash
+  npm run desktop
+  ```
+
+### 📱 2. Como usar no Celular (Android e iOS):
+- Abra o endereço local do seu PC no navegador do celular (ex: `http://SEU_IP:3000` ou pelo navegador no PC `http://localhost:3000`).
+- Toque no botão **"📲 Instalar App"** que surge no banner superior ou no menu do navegador escolha **"Adicionar à tela inicial"** / **"Instalar Aplicativo"**.
+- O app será instalado com ícone próprio na grade de aplicativos do celular, funcionando em tela cheia e com controles na tela de bloqueio!
+
+---
+*Memorial registrado e validado em 29/08/2026.*

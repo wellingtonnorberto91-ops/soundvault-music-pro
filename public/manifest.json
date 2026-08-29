@@ -1,0 +1,42 @@
+{
+  "name": "SoundVault MP3 - Player & Downloader",
+  "short_name": "SoundVault",
+  "description": "Busque qualquer música e faça o download em MP3 320kbps em alta resolução.",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#0a0c14",
+  "theme_color": "#8b5cf6",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "music",
+    "entertainment",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "Explorar Músicas",
+      "url": "/",
+      "description": "Explorar artistas e lançamentos"
+    },
+    {
+      "name": "Músicas Salvas",
+      "url": "/#downloads",
+      "description": "Ver biblioteca de downloads"
+    }
+  ]
+}

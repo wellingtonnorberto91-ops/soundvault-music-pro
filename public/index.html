@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoundVault | Busca Multi-Fontes & Download de Músicas MP3</title>
+  
+  <!-- Meta SEO & PWA Mobile -->
+  <meta name="description" content="Busque qualquer música com o Motor Multi-Fontes (Deezer, Apple Music e YouTube) e faça o download automático em MP3 320kbps para o seu computador.">
+  <meta name="keywords" content="músicas, download mp3, buscar artistas, deezer, itunes, youtube music, soundvault">
+  <meta name="theme-color" content="#8b5cf6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SoundVault">
+  <link rel="apple-touch-icon" href="/icons/icon-192.svg">
+  <link rel="manifest" href="/manifest.json">
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- CSS Principal -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Container da Aplicação -->
+  <div class="app-container">
+    
+    <!-- Banner Superior de Instalação Mobile / Desktop -->
+    <div class="mobile-install-banner" id="mobileInstallBanner" style="display: none;">
+      <div class="install-banner-left">
+        <div class="install-banner-icon-holder">
+          <i data-lucide="smartphone"></i>
+        </div>
+        <div class="install-banner-text">
+          <span class="install-banner-title">SoundVault App</span>
+          <span class="install-banner-subtitle">Instale no seu Celular ou Computador para acesso rápido</span>
+        </div>
+      </div>
+      <div class="install-banner-actions">
+        <button class="btn-banner-install" id="btnBannerInstallAction">
+          <i data-lucide="download"></i>
+          <span>Instalar</span>
+        </button>
+        <button class="btn-banner-close" id="btnBannerClose" title="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navbar / Header Superior -->
+    <header class="main-header">
+      <div class="header-content">
+        <div class="logo-area" id="logoBtn">
+          <div class="logo-icon">
+            <i data-lucide="music-2"></i>
+          </div>
+          <div class="logo-text">
+            <span class="logo-brand">SoundVault</span>
+            <span class="logo-badge">PRO APP</span>
+          </div>
+        </div>
+
+        <nav class="header-nav">
+          <button class="nav-btn active" id="navDiscoverBtn">
+            <i data-lucide="compass"></i>
+            <span>Explorar</span>
+          </button>
+          <button class="nav-btn" id="navDownloadsBtn">
+            <i data-lucide="folder-down"></i>
+            <span>Músicas Salvas</span>
+            <span class="download-badge" id="downloadCountBadge">0</span>
+          </button>
+          <button class="nav-btn" id="navMetricsBtn">
+            <i data-lucide="bar-chart-3"></i>
+            <span>Perfil & Métricas</span>
+          </button>
+          <button class="btn-install-header" id="btnInstallHeader" style="display: none;" title="Instalar aplicativo no computador ou celular">
+            <i data-lucide="download-cloud"></i>
+            <span class="desktop-only">Instalar App</span>
+          </button>
+          <button class="btn-icon-folder" id="openFolderQuickBtn" title="Abrir pasta de Músicas no Computador">
+            <i data-lucide="folder-open"></i>
+            <span class="desktop-only">Abrir Pasta</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+
+      <!-- View: Explorar & Buscar -->
+      <section id="discoverSection" class="active-section">
+        
+        <!-- Banner de Alerta de Tráfego Intenso / Fila -->
+        <div class="traffic-alert-banner" id="trafficAlertBanner" style="display: none;">
+          <div class="traffic-alert-left">
+            <div class="traffic-alert-icon">
+              <i data-lucide="activity"></i>
+            </div>
+            <div class="traffic-alert-text-wrapper">
+              <h4 class="traffic-alert-title">Fila de Downloads Ativa</h4>
+              <p class="traffic-alert-desc" id="trafficAlertText">
+                Alto tráfego de downloads detectado. As faixas estão sendo processadas em fila controlada para garantir áudio 100% integral e máxima fidelidade sonora.
+              </p>
+            </div>
+          </div>
+          <div class="traffic-alert-badges" id="trafficAlertStats">
+            <span class="traffic-pill active-pill"><i data-lucide="loader"></i> <span id="activeDlCount">0</span> baixando</span>
+            <span class="traffic-pill queue-pill"><i data-lucide="clock"></i> <span id="queuedDlCount">0</span> na fila</span>
+          </div>
+        </div>
+
+        <!-- Hero Section -->
+        <div class="hero-banner">
+          <div class="hero-bg-glow"></div>
+          <div class="hero-text">
+            <div class="hero-chip">
+              <i data-lucide="sparkles"></i>
+              <span>Motor Multi-Fontes Universal (Deezer • Apple Music • YouTube)</span>
+            </div>
+            <h1 class="hero-title">Encontre e Baixe Qualquer Música em Alta Resolução</h1>
+            <p class="hero-subtitle">
+              Pesquise discografias oficiais, versões ao vivo, remixes, covers e raridades com download automático em MP3 320kbps direto para <code class="folder-code" id="heroFolderCode">C:\Users\welli\Music</code>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Área de Busca Inteligente -->
+        <div class="search-card">
+          <!-- Abas de Navegação de Busca -->
+          <div class="search-tabs">
+            <button class="search-tab-btn active" data-mode="unified">
+              <i data-lucide="sparkles"></i>
+              <span>Todas as Fontes (Universal)</span>
+            </button>
+            <button class="search-tab-btn" data-mode="artist">
+              <i data-lucide="mic"></i>
+              <span>Por Artista</span>
+            </button>
+            <button class="search-tab-btn" data-mode="genre">
+              <i data-lucide="disc-3"></i>
+              <span>Por Gênero</span>
+            </button>
+            <button class="search-tab-btn" data-mode="youtube">
+              <i data-lucide="youtube"></i>
+              <span>YouTube / Ao Vivo</span>
+            </button>
+            <button class="search-tab-btn" data-mode="spotify">
+              <i data-lucide="music-4"></i>
+              <span>Spotify Playlist / Faixas</span>
+            </button>
+          </div>
+
+          <!-- Formulário de Busca do Artista / Geral -->
+          <form class="search-form" id="searchForm">
+            <div class="input-wrapper">
+              <i data-lucide="search" class="input-search-icon"></i>
+              <input 
+                type="text" 
+                id="searchInput" 
+                class="search-input" 
+                placeholder="Digite música, artista, remix ou cole link do Spotify (ex: https://open.spotify.com/playlist/...)..." 
+                autocomplete="off"
+                required
+              >
+              <button type="button" class="btn-clear-input" id="clearInputBtn" title="Limpar busca" style="display: none;">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <button type="submit" class="btn-search" id="searchSubmitBtn">
+              <span class="btn-text">Buscar</span>
+              <i data-lucide="arrow-right"></i>
+            </button>
+          </form>
+
+          <!-- Status das Fontes de Pesquisa Conectadas -->
+          <div class="search-engines-info">
+            <span class="search-engines-label"><i data-lucide="globe"></i> Fontes Conectadas:</span>
+            <span class="engine-pill engine-deezer"><i data-lucide="disc"></i> Deezer</span>
+            <span class="engine-pill engine-apple"><i data-lucide="music"></i> Apple Music</span>
+            <span class="engine-pill engine-spotify"><i data-lucide="music-4"></i> Spotify API</span>
+            <span class="engine-pill engine-youtube"><i data-lucide="youtube"></i> YouTube</span>
+          </div>
+
+          <!-- Sugestões Rápidas de Artistas e Músicas -->
+          <div class="quick-suggestions" id="artistSuggestions">
+            <span class="suggestions-label">Sugestões em Destaque:</span>
+            <div class="suggestion-chips">
+              <button type="button" class="suggestion-chip" data-search="Dream Theater">Dream Theater</button>
+              <button type="button" class="suggestion-chip" data-search="Van Halen">Van Halen</button>
+              <button type="button" class="suggestion-chip" data-search="Dr. Sin">Dr. Sin</button>
+              <button type="button" class="suggestion-chip" data-search="Golpe de Estado">Golpe de Estado</button>
+              <button type="button" class="suggestion-chip" data-search="Angra">Angra</button>
+              <button type="button" class="suggestion-chip" data-search="Sepultura">Sepultura</button>
+              <button type="button" class="suggestion-chip" data-search="Die With A Smile">Die With A Smile</button>
+              <button type="button" class="suggestion-chip" data-search="Queen">Queen</button>
+              <button type="button" class="suggestion-chip" data-search="Pink Floyd">Pink Floyd</button>
+              <button type="button" class="suggestion-chip" data-search="Legião Urbana">Legião Urbana</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção de Gêneros Musicais -->
+        <section class="genres-section" id="genresSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i data-lucide="layers" class="section-icon"></i>
+                Estilos & Gêneros Musicais
+              </h2>
+              <p class="section-desc">Selecione um estilo para carregar os artistas consagrados e sucessos do gênero</p>
+            </div>
+          </div>
+
+          <div class="genres-grid" id="genresGrid">
+            <div class="loading-genres">
+              <div class="spinner"></div>
+              <span>Carregando estilos musicais...</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Seção de Artistas do Gênero Selecionado -->
+        <section class="artists-section" id="artistsSection" style="display: none;">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="artistsSectionTitle">
+                <i data-lucide="users" class="section-icon"></i>
+                Artistas em Destaque
+              </h2>
+              <p class="section-desc" id="artistsSectionSubtitle">Selecione um artista para ver e baixar todas as músicas da discografia</p>
+            </div>
+            <div class="results-meta">
+              <button class="btn-back-genres" id="btnBackToGenres" title="Voltar para a lista de estilos musicais">
+                <i data-lucide="arrow-left"></i>
+                <span>Ver Todos os Gêneros</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="artists-grid" id="artistsGrid">
+            <!-- Cards de artistas do gênero carregados via JavaScript -->
+          </div>
+        </section>
+
+        <!-- Barra de Navegação / Breadcrumb para Artistas e Músicas -->
+        <div class="navigation-breadcrumb-bar" id="navigationBreadcrumbBar" style="display: none;">
+          <button class="btn-breadcrumb-back" id="btnBackToArtistsList" title="Voltar para a lista de artistas">
+            <i data-lucide="arrow-left"></i>
+            <span id="btnBackToArtistsText">Voltar para Artistas</span>
+          </button>
+          <div class="breadcrumb-info">
+            <span class="breadcrumb-trail" id="breadcrumbTrailText">Gênero ➔ Artista</span>
+          </div>
+        </div>
+
+        <!-- Banner de Perfil do Artista Selecionado -->
+        <div class="artist-profile-banner" id="artistBanner" style="display: none;">
+          <div class="artist-banner-main">
+            <div class="artist-banner-avatar" id="artistAvatar"></div>
+            <div class="artist-banner-info">
+              <span class="artist-tag">
+                <i data-lucide="award"></i>
+                Perfil & Discografia Oficial (Multi-Fontes Verificadas)
+              </span>
+              <h2 class="artist-name" id="artistNameDisplay">Nome do Artista</h2>
+              <div class="artist-stats">
+                <span id="artistFansDisplay">Fãs e popularidade</span>
+                <span class="artist-download-summary" id="artistDownloadSummary" style="display: none;">
+                  <i data-lucide="check-circle-2"></i>
+                  <span id="artistDownloadCountText">0 baixadas</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="artist-banner-actions">
+            <button class="btn-artist-download-all" id="artistDownloadAllBtn" title="Baixar todas as músicas deste artista">
+              <i data-lucide="download-cloud"></i>
+              <span>Baixar Todas do Artista</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Seção de Resultados da Busca / Músicas -->
+        <section class="results-section" id="resultsSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" id="resultsTitle">
+                <i data-lucide="flame" class="section-icon"></i>
+                Resultados da Busca
+              </h2>
+              <p class="section-desc" id="resultsSubtitle">Encontradas em Deezer, Apple Music e YouTube</p>
+            </div>
+            <div class="results-meta">
+              <button class="btn-download-all" id="downloadAllBtn" title="Baixar todas as músicas listadas simultaneamente">
+                <i data-lucide="download-cloud"></i>
+                <span class="btn-dl-all-text">Baixar Todas (<span id="downloadAllCount">0</span>)</span>
+              </button>
+              <span class="results-count-badge" id="resultsCountBadge">0 faixas</span>
+            </div>
+          </div>
+
+          <!-- Grid de Músicas -->
+          <div class="tracks-grid" id="tracksGrid">
+            <!-- Os cards de faixas serão carregados aqui dinamicamente -->
+          </div>
+
+          <!-- Estado Vazio / Sem Resultados -->
+          <div class="empty-state" id="emptyState" style="display: none;">
+            <div class="empty-icon">
+              <i data-lucide="music"></i>
+            </div>
+            <h3 class="empty-title">Nenhuma música encontrada</h3>
+            <p class="empty-desc">Tente digitar outros termos ou busque por "YouTube / Raras / Ao Vivo".</p>
+          </div>
+
+          <!-- Estado de Carregamento -->
+          <div class="loading-state" id="loadingState" style="display: none;">
+            <div class="spinner-large"></div>
+            <p class="loading-text" id="loadingText">Buscando em Deezer, Apple Music e YouTube...</p>
+          </div>
+        </section>
+
+      </section>
+
+      <!-- View: Músicas Baixadas (Biblioteca Local) -->
+      <section id="downloadsSection" class="hidden-section">
+        <div class="downloads-header-card">
+          <div class="downloads-header-left">
+            <div class="folder-avatar">
+              <i data-lucide="hard-drive"></i>
+            </div>
+            <div>
+              <span class="folder-tag">Armazenamento Local Verificado</span>
+              <h2 class="downloads-title">Músicas Salvas em Disco</h2>
+              <p class="downloads-path" id="folderPathDisplay">Carregando caminho da pasta...</p>
+            </div>
+          </div>
+          <div class="downloads-header-actions">
+            <button class="btn-verify-integrity" id="verifyIntegrityBtn" title="Verificar se todas as faixas estão 100% completas e remover incompletas">
+              <i data-lucide="shield-check"></i>
+              <span>Verificar Integridade</span>
+            </button>
+            <button class="btn-refresh-downloads" id="refreshDownloadsBtn" title="Atualizar lista">
+              <i data-lucide="rotate-cw"></i>
+              <span>Atualizar</span>
+            </button>
+            <button class="btn-open-folder" id="openFolderActionBtn" title="Abrir pasta no Windows Explorer">
+              <i data-lucide="external-link"></i>
+              <span>Abrir no Explorer</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="downloads-list-wrapper">
+          <div class="downloads-list" id="downloadsList">
+            <!-- Músicas baixadas renderizadas via JS -->
+          </div>
+
+          <div class="empty-downloads" id="emptyDownloadsState" style="display: none;">
+            <div class="empty-icon">
+              <i data-lucide="download-cloud"></i>
+            </div>
+            <h3 class="empty-title">Nenhuma música completa salva ainda</h3>
+            <p class="empty-desc">Busque por artistas ou músicas na aba "Explorar" e clique em "Download Completo" para salvar em MP3.</p>
+            <button class="btn-primary-action" id="goToDiscoverBtn">
+              <i data-lucide="compass"></i>
+              <span>Explorar Músicas</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- View: Perfil do Usuário & Métricas de Qualidade Musical -->
+      <section id="metricsSection" class="metrics-section hidden-section">
+        
+        <!-- Header do Perfil -->
+        <div class="profile-hero-card">
+          <div class="profile-hero-left">
+            <div class="profile-avatar-wrapper">
+              <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80" alt="Avatar" class="profile-avatar" id="profileAvatar">
+              <span class="profile-badge-pro"><i data-lucide="shield-check"></i> PRO</span>
+            </div>
+            <div class="profile-info-text">
+              <div class="profile-level-chip" id="profileLevelChip">Audiófilo PRO</div>
+              <h2 class="profile-name" id="profileNameDisplay">Wellington</h2>
+              <p class="profile-desc">Acervo de Músicas em Alta Resolução 320kbps</p>
+              <div class="profile-meta-tags">
+                <span class="meta-tag"><i data-lucide="folder"></i> <span id="profileFolderPathDisplay">C:\Users\welli\Music</span></span>
+                <span class="meta-tag"><i data-lucide="sparkles"></i> 100% Taxa de Integridade</span>
+              </div>
+            </div>
+          </div>
+          <button class="btn-refresh-metrics" id="btnRefreshMetrics">
+            <i data-lucide="refresh-cw"></i>
+            <span>Atualizar Métricas</span>
+          </button>
+        </div>
+
+        <!-- Grade de Destaques de Métricas / KPIs -->
+        <div class="metrics-kpi-grid">
+          <div class="metric-card">
+            <div class="metric-icon-box icon-purple">
+              <i data-lucide="music"></i>
+            </div>
+            <div class="metric-data">
+              <span class="metric-value" id="kpiTotalTracks">0</span>
+              <span class="metric-label">Músicas Baixadas</span>
+            </div>
+            <span class="metric-subtext">Faixas 100% íntegras</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-icon-box icon-pink">
+              <i data-lucide="hard-drive"></i>
+            </div>
+            <div class="metric-data">
+              <span class="metric-value" id="kpiTotalStorage">0.0 MB</span>
+              <span class="metric-label">Espaço em Disco</span>
+            </div>
+            <span class="metric-subtext" id="kpiAvgStorage">Média: ~9.5 MB/faixa</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-icon-box icon-emerald">
+              <i data-lucide="sparkles"></i>
+            </div>
+            <div class="metric-data">
+              <span class="metric-value" id="kpiAudioQuality">320 kbps</span>
+              <span class="metric-label">Qualidade de Áudio</span>
+            </div>
+            <span class="metric-subtext">Alta Fidelidade MP3</span>
+          </div>
+
+          <div class="metric-card">
+            <div class="metric-icon-box icon-blue">
+              <i data-lucide="headphones"></i>
+            </div>
+            <div class="metric-data">
+              <span class="metric-value" id="kpiListeningTime">0 min</span>
+              <span class="metric-label">Tempo Ouvido</span>
+            </div>
+            <span class="metric-subtext" id="kpiTotalPlays">0 reproduções</span>
+          </div>
+        </div>
+
+        <!-- Gráficos e Distribuição -->
+        <div class="metrics-details-row">
+          
+          <!-- Top Artistas Baixados -->
+          <div class="metrics-panel">
+            <div class="panel-header">
+              <h3 class="panel-title"><i data-lucide="users"></i> Artistas Mais Baixados</h3>
+            </div>
+            <div class="top-artists-list" id="topDownloadedArtistsList">
+              <div class="empty-mini-state">Nenhum artista registrado ainda</div>
+            </div>
+          </div>
+
+          <!-- Conquistas e Badges de Audiófilo -->
+          <div class="metrics-panel">
+            <div class="panel-header">
+              <h3 class="panel-title"><i data-lucide="award"></i> Conquistas & Badges</h3>
+            </div>
+            <div class="badges-grid" id="profileBadgesGrid">
+              <!-- Renderizado via JS -->
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Player de Áudio Flutuante Fixo (Bottom Bar) -->
+    <footer class="player-bar" id="playerBar">
+      <div class="player-content">
+        
+        <!-- Info da Faixa em Reprodução -->
+        <div class="player-track-info">
+          <div class="player-cover-container">
+            <img src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80" alt="Capa" id="playerCoverImg" class="player-cover-img">
+            <div class="equalizer-bars" id="equalizerVisualizer">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </div>
+          </div>
+          <div class="player-text-details">
+            <h4 class="player-title" id="playerTitle">Nenhuma música selecionada</h4>
+            <p class="player-artist" id="playerArtist">Escolha uma música para ouvir</p>
+          </div>
+        </div>
+
+        <!-- Controles Centrais e Barra de Progresso -->
+        <div class="player-controls-center">
+          <div class="player-buttons">
+            <button class="player-btn" id="playerPrevBtn" title="Anterior">
+              <i data-lucide="skip-back"></i>
+            </button>
+            <button class="player-btn-main" id="playerPlayPauseBtn" title="Play/Pause">
+              <i data-lucide="play" id="playPauseIcon"></i>
+            </button>
+            <button class="player-btn" id="playerNextBtn" title="Próxima">
+              <i data-lucide="skip-forward"></i>
+            </button>
+          </div>
+
+          <div class="player-progress-area">
+            <span class="time-current" id="playerCurrentTime">0:00</span>
+            <div class="progress-bar-container" id="playerProgressBarContainer">
+              <div class="progress-bar-fill" id="playerProgressBarFill"></div>
+            </div>
+            <span class="time-total" id="playerTotalTime">0:00</span>
+          </div>
+        </div>
+
+        <!-- Controles de Volume e Download da Faixa Atual -->
+        <div class="player-actions-right">
+          <button class="btn-player-download" id="playerDownloadBtn" title="Baixar esta música para a pasta">
+            <i data-lucide="download"></i>
+            <span class="desktop-only">Baixar MP3</span>
+          </button>
+          
+          <div class="volume-container">
+            <button class="player-btn" id="playerVolumeBtn" title="Mudo/Volume">
+              <i data-lucide="volume-2" id="volumeIcon"></i>
+            </button>
+            <input type="range" min="0" max="1" step="0.01" value="0.85" class="volume-slider" id="playerVolumeSlider">
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Tag de Áudio HTML5 invisível -->
+      <audio id="audioElement" preload="metadata"></audio>
+    </footer>
+
+    <!-- Sistema de Notificações Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+  </div>
+
+  <!-- Script da Aplicação -->
+  <script src="js/app.js"></script>
+</body>
+</html>

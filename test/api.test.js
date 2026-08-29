@@ -1,0 +1,170 @@
+/**
+ * api.test.js
+ * Suíte de testes automatizados para validar busca multi-fontes (Deezer, Apple Music e YouTube),
+ * busca especializada de artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado),
+ * catálogo autêntico por gênero, download de áudio completo em C:\Users\welli\Music,
+ * verificação de integridade e gerenciamento de tráfego.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const musicService = require('../src/services/musicService');
+const downloadService = require('../src/services/downloadService');
+
+async function runTests() {
+  console.log('====================================================');
+  console.log('🧪  Iniciando Suíte de Testes Automatizados SoundVault');
+  console.log('====================================================\n');
+
+  let passed = 0;
+  let failed = 0;
+
+  async function test(name, fn) {
+    try {
+      process.stdout.write(`⏳ Testando: ${name}... `);
+      await fn();
+      console.log('✅ PASSOU');
+      passed++;
+    } catch (err) {
+      console.log('❌ FALHOU');
+      console.error(`   Erro: ${err.message}`);
+      failed++;
+    }
+  }
+
+  // 1. Teste de Listagem de Gêneros
+  await test('1. Listar estilos/gêneros musicais populares', async () => {
+    const genres = await musicService.getGenres();
+    assert(Array.isArray(genres), 'Gêneros deve ser um array');
+    assert(genres.length >= 10, 'Deve retornar ao menos 10 gêneros principais');
+    assert(genres[0].name, 'Gênero deve possuir nome');
+  });
+
+  // 2. Teste de Busca Unificada por Artista ("Queen")
+  let queenTrack = null;
+  await test('2. Busca Unificada por Nome de Artista ("Queen")', async () => {
+    const result = await musicService.searchUnified('Queen', 10);
+    assert(result.tracks, 'Deve retornar tracks');
+    assert(result.tracks.length > 0, 'Deve conter músicas');
+    assert(result.artist, 'Deve identificar o perfil do artista');
+    assert.strictEqual(result.artist.name, 'Queen', 'Nome do artista deve ser Queen');
+    queenTrack = result.tracks[0];
+  });
+
+  // 3. Teste de Busca Especializada de Artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)
+  await test('3. Busca Especializada de Artistas (Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)', async () => {
+    // Dream Theater
+    const dtArtists = await musicService.searchArtists('Dream Theater', 5);
+    assert(dtArtists.length > 0, 'Deve encontrar Dream Theater');
+    assert(dtArtists.some(a => a.name.toLowerCase().includes('dream theater')), 'Deve conter Dream Theater');
+
+    // Van Halen
+    const vhArtists = await musicService.searchArtists('Van Halen', 5);
+    assert(vhArtists.length > 0, 'Deve encontrar Van Halen');
+    assert(vhArtists.some(a => a.name.toLowerCase().includes('van halen')), 'Deve conter Van Halen');
+
+    // Dr. Sin
+    const drSinArtists = await musicService.searchArtists('Dr. Sin', 5);
+    assert(drSinArtists.length > 0, 'Deve encontrar Dr. Sin');
+    assert(drSinArtists.some(a => a.name.toLowerCase().replace(/[^a-z]/g, '').includes('drsin')), 'Deve conter Dr. Sin');
+
+    // Golpe de Estado
+    const golpeArtists = await musicService.searchArtists('Golpe de Estado', 5);
+    assert(golpeArtists.length > 0, 'Deve encontrar Golpe de Estado');
+    assert(golpeArtists.some(a => a.name.toLowerCase().includes('golpe de estado')), 'Deve conter Golpe de Estado');
+
+    // Discografias completas
+    const dtDisco = await musicService.getArtistFullDiscography('Dream Theater');
+    assert(dtDisco.total >= 30, 'Dream Theater deve ter 30+ músicas');
+
+    const golpeDisco = await musicService.getArtistFullDiscography('Golpe de Estado');
+    assert(golpeDisco.total >= 20, 'Golpe de Estado deve ter 20+ músicas');
+  });
+
+  // 4. Teste de Motor de Busca Multi-Fontes (Deezer + Apple Music + YouTube)
+  await test('4. Motor de Busca Multi-Fontes (Lady Gaga & Bruno Mars, Dragon Ball GT, Remixes)', async () => {
+    const gagaRes = await musicService.searchUnified('Die With A Smile Lady Gaga Bruno Mars', 10);
+    assert(gagaRes.tracks.length > 0, 'Deve encontrar faixas de Die With A Smile');
+    assert(gagaRes.tracks.some(t => t.sources && t.sources.length > 0), 'Tracks devem identificar as fontes (Deezer, Apple Music, YouTube)');
+
+    const animeRes = await musicService.searchUnified('Sorriso Resplandecente Dragon Ball', 10);
+    assert(animeRes.tracks.length > 0, 'Deve encontrar faixas de animes/temas');
+    assert(animeRes.tracks.some(t => t.title.toLowerCase().includes('sorriso') || t.title.toLowerCase().includes('dragon ball')), 'Deve conter Sorriso Resplandecente');
+  });
+
+  // 5. Teste de Artistas Autênticos de Vários Gêneros (Rock, MPB, Sertanejo, Rap, Jazz)
+  await test('5. Catálogo de Artistas Autênticos por Gênero (Rock com Dream Theater, Van Halen, etc.)', async () => {
+    const rockRes = await musicService.getArtistsByGenre(152);
+    assert(rockRes.artists.length >= 25, 'Rock deve ter 25+ artistas');
+    assert(rockRes.artists.some(a => a.name.toLowerCase().includes('dream theater')), 'Rock deve conter Dream Theater');
+    assert(rockRes.artists.some(a => a.name.toLowerCase().includes('van halen')), 'Rock deve conter Van Halen');
+    assert(rockRes.artists.some(a => a.name.toLowerCase().replace(/[^a-z]/g, '').includes('drsin')), 'Rock deve conter Dr. Sin');
+    assert(rockRes.artists.some(a => a.name.toLowerCase().includes('golpe de estado')), 'Rock deve conter Golpe de Estado');
+  });
+
+  // 6. Teste de Discografia Completa do Artista
+  await test('6. Discografia autêntica de artista ("Coldplay")', async () => {
+    const result = await musicService.getArtistFullDiscography('Coldplay');
+    assert(result.artist, 'Deve identificar o artista');
+    assert(Array.isArray(result.tracks), 'Deve retornar array de faixas');
+    assert(result.tracks.length >= 20, 'Deve retornar amplo catálogo de músicas existentes');
+    assert(result.tracks[0].rankingPosition === 1, 'Primeira faixa deve ter posição #1 no ranking');
+  });
+
+  // 7. Teste de Verificação de Integridade e Pasta de Destino
+  await test('7. Destino de salvamento e verificação de integridade', async () => {
+    const folder = downloadService.MUSIC_FOLDER;
+    assert(fs.existsSync(folder), 'Pasta de músicas deve existir fisicamente');
+    console.log(`\n      [Pasta ativa: ${folder}]`);
+
+    const report = downloadService.verifyAndCleanIncompleteTracks();
+    assert(typeof report.valid === 'number', 'Relatório deve conter contagem de válidos');
+    assert(typeof report.deleted === 'number', 'Relatório deve conter contagem de excluídos');
+  });
+
+  // 8. Teste de Download de Áudio Completo (Integral > 1MB) para a Pasta de Músicas
+  const downloadedFiles = [];
+  await test('8. Download de Áudio Completo (faixa integral > 1 MB)', async () => {
+    assert(queenTrack, 'Faixa de teste necessária');
+    
+    const res = await downloadService.downloadTrackToFolder(queenTrack);
+    assert.strictEqual(res.status, 'completed', 'Status deve ser completed');
+    assert(fs.existsSync(res.filePath), `Arquivo ${res.fileName} deve existir fisicamente`);
+    
+    const stats = fs.statSync(res.filePath);
+    console.log(`\n      [Tamanho do arquivo gravado: ${(stats.size / (1024 * 1024)).toFixed(2)} MB (${stats.size} bytes)]`);
+    assert(stats.size > 1000000, `Arquivo deve ser a faixa integral completa (> 1MB), tamanho obtido: ${stats.size} bytes`);
+    downloadedFiles.push(res.fileName);
+  });
+
+  // 9. Teste de Tráfego e Listagem de Músicas Salvas
+  await test('9. Gerenciador de tráfego e listagem de faixas salvas', async () => {
+    const traffic = downloadService.getTrafficStatus();
+    assert(typeof traffic.activeCount === 'number', 'Deve informar activeCount');
+    assert(typeof traffic.queueLength === 'number', 'Deve informar queueLength');
+
+    const list = downloadService.getDownloadedTracks();
+    assert(Array.isArray(list), 'Deve retornar array de faixas salvas');
+    assert(list.length >= 1, 'Deve conter as faixas íntegras salvas');
+    assert(list.every(f => f.sizeBytes >= 1000000), 'Todas as faixas listadas devem ser completas (>= 1MB)');
+  });
+
+  // 10. Teste de Limpeza e Exclusão do Arquivo de Teste
+  await test('10. Exclusão de arquivo de teste', async () => {
+    downloadedFiles.forEach(f => {
+      const deleted = downloadService.deleteDownloadedTrack(f);
+      assert.strictEqual(deleted, true, `Arquivo ${f} deve ser excluído`);
+    });
+  });
+
+  console.log('\n====================================================');
+  console.log(`📊  Resultados: ${passed} passaram, ${failed} falharam.`);
+  console.log('====================================================\n');
+
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+runTests();

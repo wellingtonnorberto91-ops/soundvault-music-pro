@@ -1,0 +1,506 @@
+/**
+ * api.js
+ * Rotas da API RESTful para busca, reprodução e download de músicas.
+ */
+
+const express = require('express');
+const router = express.Router();
+const path = require('path');
+const fs = require('fs');
+
+const musicService = require('../services/musicService');
+const downloadService = require('../services/downloadService');
+const spotifyService = require('../services/spotifyService');
+const metricsService = require('../services/metricsService');
+
+/**
+ * GET /api/spotify/resolve
+ * Resolve link de faixa, álbum ou playlist do Spotify
+ */
+router.get('/spotify/resolve', async (req, res) => {
+  try {
+    const { url } = req.query;
+    if (!url) {
+      return res.status(400).json({ success: false, error: 'O parâmetro "url" é obrigatório.' });
+    }
+    const result = await spotifyService.resolveSpotifyUrl(url);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/spotify/resolve:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/metrics/profile
+ * Retorna estatísticas completas do usuário, qualidade e acervo
+ */
+router.get('/metrics/profile', (req, res) => {
+  try {
+    const profile = metricsService.getUserProfile();
+    res.json({ success: true, data: profile });
+  } catch (error) {
+    console.error('Erro na rota /api/metrics/profile:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/metrics/play
+ * Registra reprodução de uma faixa para métricas analíticas
+ */
+router.post('/metrics/play', (req, res) => {
+  try {
+    const { track } = req.body;
+    if (track) {
+      metricsService.recordPlayEvent(track);
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Erro na rota /api/metrics/play:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/genres
+ * Retorna os gêneros musicais disponíveis
+ */
+router.get('/genres', async (req, res) => {
+  try {
+    const genres = await musicService.getGenres();
+    res.json({ success: true, data: genres });
+  } catch (error) {
+    console.error('Erro na rota /genres:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/artists/search
+ * Pesquisa artistas em múltiplas bases (Deezer + Apple Music)
+ * Query params: q (string), limit (number)
+ */
+router.get('/artists/search', async (req, res) => {
+  try {
+    const { q, limit } = req.query;
+    if (!q) {
+      return res.json({ success: true, data: [] });
+    }
+    const artists = await musicService.searchArtists(q, parseInt(limit, 10) || 20);
+    res.json({ success: true, data: artists });
+  } catch (error) {
+    console.error('Erro na rota /api/artists/search:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/genre/:genreId/artists
+ * Retorna todos os artistas existentes do gênero musical selecionado
+ */
+router.get('/genre/:genreId/artists', async (req, res) => {
+  try {
+    const { genreId } = req.params;
+    const result = await musicService.getArtistsByGenre(genreId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error(`Erro ao listar artistas do gênero ${req.params.genreId}:`, error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/artist/tracks
+ * Retorna todas as músicas da discografia de um artista via query param
+ * Query params: name (string) ou id (string)
+ */
+router.get('/artist/tracks', async (req, res) => {
+  try {
+    const artistIdent = req.query.name || req.query.id || req.query.q;
+    if (!artistIdent) {
+      return res.status(400).json({
+        success: false,
+        error: 'O parâmetro "name" ou "id" é obrigatório.'
+      });
+    }
+    const result = await musicService.getArtistFullDiscography(artistIdent);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/artist/tracks:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/artist/:artistId/tracks
+ * Retorna todas as músicas da discografia de um artista (ordenadas da mais para a menos tocada)
+ */
+router.get('/artist/:artistId/tracks', async (req, res) => {
+  try {
+    const { artistId } = req.params;
+    const result = await musicService.getArtistFullDiscography(artistId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error(`Erro ao listar faixas do artista ${req.params.artistId}:`, error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/artist/top
+ * Busca os maiores sucessos e discografia de um artista
+ * Query params: name (string)
+ */
+router.get('/artist/top', async (req, res) => {
+  try {
+    const { name } = req.query;
+    if (!name) {
+      return res.status(400).json({
+        success: false,
+        error: 'O parâmetro "name" (nome do artista) é obrigatório.'
+      });
+    }
+
+    const result = await musicService.getArtistFullDiscography(name);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /artist/top:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/genre/top
+ * Busca os maiores sucessos por gênero
+ * Query params: genreId (number), limit (number)
+ */
+router.get('/genre/top', async (req, res) => {
+  try {
+    const { genreId, limit } = req.query;
+    const result = await musicService.getTopTracksByGenre(genreId || 0, parseInt(limit, 10) || 50);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /genre/top:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/search
+ * Busca unificada inteligente (Nome da Música OU Nome do Artista OU Álbum)
+ * Query params: q (string), limit (number)
+ */
+router.get('/search', async (req, res) => {
+  try {
+    const { q, limit } = req.query;
+    const result = await musicService.searchUnified(q || '', parseInt(limit, 10) || 30);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /search:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/download/auto
+ * Realiza o download automático de 1 música para a pasta de músicas
+ * Body: { id, title, artist, previewUrl, duration }
+ */
+router.post('/download/auto', async (req, res) => {
+  try {
+    const trackInfo = req.body;
+    if (!trackInfo || (!trackInfo.previewUrl && !trackInfo.title)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Dados da faixa ou título não fornecidos.'
+      });
+    }
+
+    const result = await downloadService.downloadTrackToFolder(trackInfo);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /download/auto:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/download/batch
+ * Realiza o download simultâneo de múltiplas músicas em paralelo controlado por fila
+ * Body: { tracks: Array<trackInfo> }
+ */
+router.post('/download/batch', async (req, res) => {
+  try {
+    const { tracks } = req.body;
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Nenhuma lista de músicas fornecida para download.'
+      });
+    }
+
+    // Executa os downloads via fila inteligente
+    const results = await Promise.allSettled(
+      tracks.map(t => downloadService.downloadTrackToFolder(t))
+    );
+
+    const completed = [];
+    const failed = [];
+
+    results.forEach((r, idx) => {
+      if (r.status === 'fulfilled') {
+        completed.push(r.value);
+      } else {
+        failed.push({
+          track: tracks[idx],
+          error: r.reason?.message || 'Erro desconhecido'
+        });
+      }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        total: tracks.length,
+        completedCount: completed.length,
+        failedCount: failed.length,
+        completed,
+        failed
+      }
+    });
+  } catch (error) {
+    console.error('Erro na rota /download/batch:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/download/direct
+ * Fornece download direto para o navegador do usuário
+ * Query: url (string), title (string), artist (string)
+ */
+router.get('/download/direct', async (req, res) => {
+  try {
+    const { url, title, artist } = req.query;
+
+    if (!url) {
+      return res.status(400).send('URL de áudio não fornecida.');
+    }
+
+    const safeArtist = downloadService.sanitizeFilename(artist || 'Artista');
+    const safeTitle = downloadService.sanitizeFilename(title || 'Musica');
+    const fileName = `${safeArtist} - ${safeTitle}.mp3`;
+    const localFilePath = path.join(downloadService.MUSIC_FOLDER, fileName);
+
+    // Se já estiver baixado em alta definição, serve o arquivo local
+    if (fs.existsSync(localFilePath)) {
+      const stats = fs.statSync(localFilePath);
+      if (stats.size >= downloadService.MIN_COMPLETE_FILE_SIZE) {
+        res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Content-Length', stats.size);
+        return fs.createReadStream(localFilePath).pipe(res);
+      }
+    }
+
+    const audioResponse = await fetch(url);
+    if (!audioResponse.ok) {
+      return res.status(audioResponse.status).send('Não foi possível obter o arquivo de áudio para download.');
+    }
+
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
+    res.setHeader('Content-Type', 'audio/mpeg');
+
+    const contentLength = audioResponse.headers.get('content-length');
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
+    }
+
+    const arrayBuffer = await audioResponse.arrayBuffer();
+    res.send(Buffer.from(arrayBuffer));
+  } catch (error) {
+    console.error('Erro na rota /download/direct:', error);
+    res.status(500).send(`Erro no download direto: ${error.message}`);
+  }
+});
+
+/**
+ * GET /api/download/progress/:id
+ * Server-Sent Events (SSE) para transmissão de progresso do download em tempo real
+ */
+router.get('/download/progress/:id', (req, res) => {
+  const downloadId = req.params.id;
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const onProgress = (data) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+    if (data.status === 'completed' || data.status === 'error') {
+      downloadService.downloadEvents.removeListener(`progress:${downloadId}`, onProgress);
+      res.end();
+    }
+  };
+
+  downloadService.downloadEvents.on(`progress:${downloadId}`, onProgress);
+
+  req.on('close', () => {
+    downloadService.downloadEvents.removeListener(`progress:${downloadId}`, onProgress);
+  });
+});
+
+/**
+ * GET /api/downloads/traffic
+ * Retorna o status de tráfego atual de downloads (ativos e fila)
+ */
+router.get('/downloads/traffic', (req, res) => {
+  try {
+    const traffic = downloadService.getTrafficStatus();
+    res.json({ success: true, data: traffic });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/downloads/verify
+ * Dispara verificação de integridade e limpeza de faixas incompletas
+ */
+router.post('/downloads/verify', (req, res) => {
+  try {
+    const report = downloadService.verifyAndCleanIncompleteTracks();
+    const list = downloadService.getDownloadedTracks();
+    res.json({
+      success: true,
+      data: {
+        report,
+        total: list.length,
+        files: list
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/downloads/list
+ * Lista todas as músicas salvas na pasta de Músicas
+ */
+router.get('/downloads/list', (req, res) => {
+  try {
+    const list = downloadService.getDownloadedTracks();
+    const folderPath = downloadService.MUSIC_FOLDER;
+    res.json({
+      success: true,
+      data: {
+        folderPath,
+        total: list.length,
+        files: list
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * DELETE /api/downloads/:fileName
+ * Exclui uma música da pasta de músicas
+ */
+router.delete('/downloads/:fileName', (req, res) => {
+  try {
+    const { fileName } = req.params;
+    const success = downloadService.deleteDownloadedTrack(decodeURIComponent(fileName));
+    if (success) {
+      res.json({ success: true, message: 'Música excluída com sucesso.' });
+    } else {
+      res.status(404).json({ success: false, error: 'Arquivo não encontrado.' });
+    }
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/downloads/open-folder
+ * Abre a pasta de músicas no Windows Explorer
+ */
+router.post('/downloads/open-folder', (req, res) => {
+  try {
+    const folderPath = downloadService.openMusicFolderInExplorer();
+    res.json({
+      success: true,
+      message: `Pasta aberta no Explorer: ${folderPath}`,
+      folderPath
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/downloads/stream/:fileName
+ * Reproduz arquivo MP3 salvo localmente
+ */
+router.get('/downloads/stream/:fileName', (req, res) => {
+  try {
+    const safeName = path.basename(decodeURIComponent(req.params.fileName));
+    const filePath = path.join(downloadService.MUSIC_FOLDER, safeName);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).send('Arquivo local não encontrado.');
+    }
+
+    const stat = fs.statSync(filePath);
+    const fileSize = stat.size;
+    const range = req.headers.range;
+
+    if (range) {
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+      const chunksize = (end - start) + 1;
+      const file = fs.createReadStream(filePath, { start, end });
+      const head = {
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunksize,
+        'Content-Type': 'audio/mpeg',
+      };
+      res.writeHead(206, head);
+      file.pipe(res);
+    } else {
+      const head = {
+        'Content-Length': fileSize,
+        'Content-Type': 'audio/mpeg',
+      };
+      res.writeHead(200, head);
+      fs.createReadStream(filePath).pipe(res);
+    }
+  } catch (error) {
+    res.status(500).send(`Erro ao reproduzir arquivo local: ${error.message}`);
+  }
+});
+
+/**
+ * GET /api/stream/yt/:videoId
+ * Streaming direto de áudio para faixas provenientes do YouTube / Web
+ */
+router.get('/stream/yt/:videoId', async (req, res) => {
+  try {
+    const { videoId } = req.params;
+    const directUrl = await downloadService.getDirectAudioStreamUrl(videoId);
+    if (directUrl) {
+      return res.redirect(directUrl);
+    }
+    res.status(404).send('Áudio direto não encontrado.');
+  } catch (error) {
+    res.status(500).send(`Erro no streaming de áudio: ${error.message}`);
+  }
+});
+
+module.exports = router;
