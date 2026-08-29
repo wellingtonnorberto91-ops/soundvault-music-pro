@@ -399,9 +399,6 @@ function setSearchMode(mode) {
   DOM.searchInput.focus();
 }
 
-  DOM.searchInput.focus();
-}
-
 async function handleSearchSubmit(e) {
   e.preventDefault();
   const query = DOM.searchInput.value.trim();
