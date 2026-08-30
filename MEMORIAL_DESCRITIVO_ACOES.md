@@ -185,6 +185,36 @@ Comando de Execução: `node test/api.test.js`
    - Execução com 100% de aprovação em 19 testes automatizados de ponta a ponta (`npm test`).
 
 ---
+
+## 📅 Fase 17: Listagem de Pesquisas por Discografia Oficial (Álbuns, EPs, Singles, Ao Vivo e Coletâneas) (30/08/2026)
+
+### 🎯 Objetivos Concluídos:
+1. **Motor de Busca e Agregação de Discografia por Álbuns:**
+   - Métodos `getArtistDiscographyAlbums(artistIdent)` e `getAlbumDetailsAndTracks(albumId)` implementados em `src/services/musicService.js`.
+   - Consulta paralela e enriquecida nas bases de dados oficiais do Deezer, Apple Music e Spotify.
+   - Categorização automática e inteligente de tipos de lançamentos: *Álbum de Estúdio*, *Single*, *EP*, *Álbum Ao Vivo* e *Coletânea*.
+
+2. **Rotas REST da API de Discografia:**
+   - `GET /api/artist/discography` e `GET /api/artist/:artistId/discography`: Catálogo de álbuns, metadados cronológicos, estatísticas e capas em alta resolução.
+   - `GET /api/album/:albumId/tracks`: Faixas numeradas originais do álbum com duração, prévias e dados de alta fidelidade.
+
+3. **Interface e Experiência do Usuário (UI/UX Pro Max):**
+   - **Novo Modo de Busca "Discografia":** Aba dedicada nas `search-tabs` para explorar discografias diretamente.
+   - **Alternador de Visualização no Resultado do Artista:** Alternância fluida entre *"🔥 Músicas Mais Tocadas"* e *"💿 Discografia por Álbuns"*.
+   - **Filtros e Ordenação de Lançamentos:**
+     - Filtros rápidos: *Todos os Lançamentos*, *Álbuns de Estúdio*, *Singles & EPs*, *Ao Vivo & Coletâneas*.
+     - Ordenação: *Mais Recentes ➔ Mais Antigos*, *Cronológico (Mais Antigos ➔ Mais Recentes)*, *Nome (A-Z)*, *Mais Faixas*.
+   - **Cards de Álbuns com Gaveta Expansível (*Accordion*):**
+     - Capa do álbum com efeito glow, badge de ano e tipo de lançamento.
+     - Botão **"Ouvir Álbum Completo"**: Toca o álbum do começo ao fim sequencialmente.
+     - Botão **"Baixar Álbum"**: Enfileira o download de todas as músicas do álbum em lote para `C:\Users\welli\Music`.
+     - Botão **"Ver Faixas"**: Expande gaveta sanfonada com a tracklist numerada, permitindo tocar ou baixar faixas individuais.
+
+4. **Suíte de Testes Automatizados Expandida (21/21 Passaram):**
+   - Execução com 100% de aprovação em 21 testes automatizados de ponta a ponta (`node test/api.test.js`).
+
+---
 *Memorial registrado e validado em 30/08/2026.*
+
 
 

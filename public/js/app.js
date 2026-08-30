@@ -35,7 +35,14 @@ const AppState = {
     preset: 'flat',
     preamp: 0,
     bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  }
+  },
+
+  // Fase 17: Discografia Completa por Álbuns
+  artistDiscographyAlbums: [],
+  artistDiscographyStats: null,
+  activeDiscographyTypeFilter: 'all',
+  activeDiscographySort: 'year_desc',
+  activeResultsViewMode: 'tracks' // 'tracks' | 'albums'
 };
 
 // Elementos do DOM
@@ -118,14 +125,28 @@ const DOM = {
   artistDownloadCountText: document.getElementById('artistDownloadCountText'),
   artistDownloadAllBtn: document.getElementById('artistDownloadAllBtn'),
 
-  // Resultados & Faixas
+  // Resultados, Faixas e Discografia por Álbuns
   resultsSection: document.getElementById('resultsSection'),
+  resultsViewModeBar: document.getElementById('resultsViewModeBar'),
+  btnViewTracksMode: document.getElementById('btnViewTracksMode'),
+  btnViewAlbumsMode: document.getElementById('btnViewAlbumsMode'),
+  tracksCountTabBadge: document.getElementById('tracksCountTabBadge'),
+  albumsCountTabBadge: document.getElementById('albumsCountTabBadge'),
+  discographyFilterBar: document.getElementById('discographyFilterBar'),
+  discographyTypeChips: document.getElementById('discographyTypeChips'),
+  discoCountAll: document.getElementById('discoCountAll'),
+  discoCountStudio: document.getElementById('discoCountStudio'),
+  discoCountSingles: document.getElementById('discoCountSingles'),
+  discoCountLive: document.getElementById('discoCountLive'),
+  discoSortSelect: document.getElementById('discoSortSelect'),
+  tracksSectionHeader: document.getElementById('tracksSectionHeader'),
   resultsTitle: document.getElementById('resultsTitle'),
   resultsSubtitle: document.getElementById('resultsSubtitle'),
   resultsCountBadge: document.getElementById('resultsCountBadge'),
   downloadAllBtn: document.getElementById('downloadAllBtn'),
   downloadAllCount: document.getElementById('downloadAllCount'),
   tracksGrid: document.getElementById('tracksGrid'),
+  albumsGrid: document.getElementById('albumsGrid'),
   emptyState: document.getElementById('emptyState'),
   loadingState: document.getElementById('loadingState'),
   loadingText: document.getElementById('loadingText'),
@@ -469,6 +490,33 @@ function setupEventListeners() {
     });
   }
 
+  // Alternador de Visualização: Músicas Mais Tocadas vs Discografia por Álbuns
+  if (DOM.btnViewTracksMode) {
+    DOM.btnViewTracksMode.addEventListener('click', () => setResultsViewMode('tracks'));
+  }
+  if (DOM.btnViewAlbumsMode) {
+    DOM.btnViewAlbumsMode.addEventListener('click', () => setResultsViewMode('albums'));
+  }
+
+  // Filtros de Tipo de Discografia
+  const discoChips = document.querySelectorAll('#discographyTypeChips .disco-chip');
+  discoChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      discoChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      AppState.activeDiscographyTypeFilter = chip.getAttribute('data-type') || 'all';
+      renderDiscographyAlbums();
+    });
+  });
+
+  // Ordenação de Discografia
+  if (DOM.discoSortSelect) {
+    DOM.discoSortSelect.addEventListener('change', (e) => {
+      AppState.activeDiscographySort = e.target.value;
+      renderDiscographyAlbums();
+    });
+  }
+
   // Voltar para Gêneros
   if (DOM.btnBackToGenres) {
     DOM.btnBackToGenres.addEventListener('click', () => {
@@ -603,7 +651,6 @@ function showTracksView(artistName) {
   DOM.btnBackToArtistsText.textContent = `Voltar para Artistas de ${AppState.activeGenreName}`;
   DOM.breadcrumbTrailText.textContent = `${AppState.activeGenreName} ➔ ${artistName}`;
   DOM.resultsSection.style.display = 'block';
-  DOM.tracksGrid.style.display = 'grid';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -622,6 +669,11 @@ function setSearchMode(mode) {
     DOM.searchInput.placeholder = 'Buscar simultaneamente nos 4 motores (Deezer, Apple Music, Spotify e YouTube)...';
     DOM.artistSuggestions.style.display = 'flex';
     DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar (4 Motores)';
+    DOM.genresSection.style.display = 'block';
+  } else if (mode === 'discography') {
+    DOM.searchInput.placeholder = 'Digite o nome do artista para listar todos os álbuns da discografia oficial...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Ver Discografia';
     DOM.genresSection.style.display = 'block';
   } else if (mode === 'spotify') {
     DOM.searchInput.placeholder = 'Cole o link de uma música, álbum ou playlist do Spotify (ex: https://open.spotify.com/playlist/...)...';
@@ -664,7 +716,9 @@ async function handleSearchSubmit(e) {
   const query = DOM.searchInput.value.trim();
   if (!query) return;
 
-  if (AppState.searchMode === 'artist') {
+  if (AppState.searchMode === 'discography') {
+    await fetchFullArtistDiscography(query, 'albums');
+  } else if (AppState.searchMode === 'artist') {
     await searchAndShowArtists(query);
   } else if (AppState.searchMode === 'genre') {
     await fetchTracksByGenreSearch(query);
@@ -860,11 +914,11 @@ function renderArtistsGrid(artists) {
 }
 
 /**
- * Busca e renderiza TODAS as músicas existentes de um artista
+ * Busca e renderiza TODAS as músicas existentes e a discografia oficial por álbuns de um artista
  */
-async function fetchFullArtistDiscography(artistNameOrId) {
+async function fetchFullArtistDiscography(artistNameOrId, preferredViewMode = 'tracks') {
   showTracksView(artistNameOrId);
-  showLoading(`Buscando todas as músicas de "${artistNameOrId}"...`);
+  showLoading(`Buscando discografia completa de "${artistNameOrId}"...`);
 
   try {
     let res = await fetch(`/api/artist/tracks?name=${encodeURIComponent(artistNameOrId)}`);
@@ -894,12 +948,20 @@ async function fetchFullArtistDiscography(artistNameOrId) {
     }
 
     AppState.trackList = data.tracks || [];
+    if (DOM.tracksCountTabBadge) DOM.tracksCountTabBadge.textContent = AppState.trackList.length;
+
     renderTracks(AppState.trackList);
     updateArtistDownloadSummary(AppState.trackList);
 
     DOM.resultsSection.style.display = 'block';
-    DOM.tracksGrid.style.display = 'grid';
     DOM.emptyState.style.display = 'none';
+
+    // Carrega em segundo plano a Discografia Completa por Álbuns
+    if (data.artist) {
+      fetchArtistDiscographyAlbums(data.artist.name || data.artist.id, preferredViewMode);
+    } else {
+      if (DOM.resultsViewModeBar) DOM.resultsViewModeBar.style.display = 'none';
+    }
   } catch (error) {
     console.error('Erro ao carregar discografia do artista:', error);
     showToast('Erro na Discografia', error.message, 'error');
@@ -941,9 +1003,27 @@ async function fetchUnifiedSearch(query) {
 
     DOM.resultsSection.style.display = 'block';
     AppState.trackList = data.tracks || [];
+    if (DOM.tracksCountTabBadge) DOM.tracksCountTabBadge.textContent = AppState.trackList.length;
+
     renderTracks(AppState.trackList);
     updateArtistDownloadSummary(AppState.trackList);
+
+    // Carrega discografia por álbuns se detectou artista
+    if (data.artist) {
+      fetchArtistDiscographyAlbums(data.artist.name || data.artist.id, 'tracks');
+    } else {
+      if (DOM.resultsViewModeBar) DOM.resultsViewModeBar.style.display = 'none';
+      setResultsViewMode('tracks');
+    }
   } catch (error) {
+    console.error('Erro na busca unificada:', error);
+    showToast('Erro na Busca', error.message, 'error');
+    showEmpty();
+  } finally {
+    hideLoading();
+    refreshIcons();
+  }
+}
     console.error('Erro na busca unificada:', error);
     showToast('Erro na Busca', error.message, 'error');
     showEmpty();
@@ -3162,4 +3242,393 @@ async function handleSaveTagsFormSubmit(e) {
     showToast('Erro ao Salvar Tags', err.message, 'error');
   }
 }
+
+// ==========================================================================
+// Fase 17: MÓDULO DE LISTAGEM DE PESQUISAS POR DISCOGRAFIA E ÁLBUNS
+// ==========================================================================
+
+const albumTracksCache = new Map();
+
+/**
+ * Busca a discografia oficial completa por álbuns de um artista
+ * @param {string|number} artistIdent 
+ * @param {string} defaultViewMode 'tracks' ou 'albums'
+ */
+async function fetchArtistDiscographyAlbums(artistIdent, defaultViewMode = 'tracks') {
+  if (!artistIdent) return;
+
+  try {
+    const res = await fetch(`/api/artist/discography?name=${encodeURIComponent(artistIdent)}`);
+    const json = await res.json();
+
+    if (json.success && json.data) {
+      const { albums, stats } = json.data;
+      AppState.artistDiscographyAlbums = albums || [];
+      AppState.artistDiscographyStats = stats || null;
+
+      // Atualiza badges
+      if (DOM.albumsCountTabBadge) {
+        DOM.albumsCountTabBadge.textContent = AppState.artistDiscographyAlbums.length;
+      }
+      if (DOM.discoCountAll) DOM.discoCountAll.textContent = stats?.totalAlbums || AppState.artistDiscographyAlbums.length;
+      if (DOM.discoCountStudio) DOM.discoCountStudio.textContent = stats?.studioAlbumsCount || 0;
+      if (DOM.discoCountSingles) DOM.discoCountSingles.textContent = stats?.singlesCount || 0;
+      if (DOM.discoCountLive) DOM.discoCountLive.textContent = stats?.liveAndCompCount || 0;
+
+      // Exibe barra de alternância de modos se houver álbuns
+      if (DOM.resultsViewModeBar && AppState.artistDiscographyAlbums.length > 0) {
+        DOM.resultsViewModeBar.style.display = 'flex';
+      }
+
+      // Renderiza álbuns no container
+      renderDiscographyAlbums();
+
+      // Aplica modo de visão preferido
+      setResultsViewMode(defaultViewMode);
+      refreshIcons(DOM.resultsSection);
+    }
+  } catch (err) {
+    console.warn('[Discography] Erro ao carregar discografia por álbuns:', err.message);
+  }
+}
+
+/**
+ * Alterna a visualização entre Músicas Mais Tocadas e Discografia por Álbuns
+ * @param {'tracks'|'albums'} mode 
+ */
+function setResultsViewMode(mode = 'tracks') {
+  AppState.activeResultsViewMode = mode;
+
+  if (mode === 'albums') {
+    if (DOM.btnViewAlbumsMode) DOM.btnViewAlbumsMode.classList.add('active');
+    if (DOM.btnViewTracksMode) DOM.btnViewTracksMode.classList.remove('active');
+
+    if (DOM.tracksGrid) DOM.tracksGrid.style.display = 'none';
+    if (DOM.tracksSectionHeader) DOM.tracksSectionHeader.style.display = 'none';
+    if (DOM.discographyFilterBar) DOM.discographyFilterBar.style.display = 'flex';
+    if (DOM.albumsGrid) DOM.albumsGrid.style.display = 'grid';
+
+    renderDiscographyAlbums();
+  } else {
+    if (DOM.btnViewTracksMode) DOM.btnViewTracksMode.classList.add('active');
+    if (DOM.btnViewAlbumsMode) DOM.btnViewAlbumsMode.classList.remove('active');
+
+    if (DOM.albumsGrid) DOM.albumsGrid.style.display = 'none';
+    if (DOM.discographyFilterBar) DOM.discographyFilterBar.style.display = 'none';
+    if (DOM.tracksGrid) DOM.tracksGrid.style.display = 'grid';
+    if (DOM.tracksSectionHeader) DOM.tracksSectionHeader.style.display = 'flex';
+  }
+
+  refreshIcons(DOM.resultsSection);
+}
+
+/**
+ * Renderiza a grade de álbuns da discografia com filtros e ordenação
+ */
+function renderDiscographyAlbums() {
+  if (!DOM.albumsGrid) return;
+  DOM.albumsGrid.innerHTML = '';
+
+  let albums = [...AppState.artistDiscographyAlbums];
+
+  // 1. Filtro por Tipo de Lançamento
+  const typeFilter = AppState.activeDiscographyTypeFilter || 'all';
+  if (typeFilter === 'album') {
+    albums = albums.filter(a => a.recordType === 'album');
+  } else if (typeFilter === 'single') {
+    albums = albums.filter(a => a.recordType === 'single' || a.recordType === 'ep');
+  } else if (typeFilter === 'live_comp') {
+    albums = albums.filter(a => a.recordType === 'live' || a.recordType === 'compilation');
+  }
+
+  // 2. Ordenação
+  const sort = AppState.activeDiscographySort || 'year_desc';
+  if (sort === 'year_desc') {
+    albums.sort((a, b) => (parseInt(b.releaseYear, 10) || 0) - (parseInt(a.releaseYear, 10) || 0));
+  } else if (sort === 'year_asc') {
+    albums.sort((a, b) => (parseInt(a.releaseYear, 10) || 0) - (parseInt(b.releaseYear, 10) || 0));
+  } else if (sort === 'title_asc') {
+    albums.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  } else if (sort === 'tracks_desc') {
+    albums.sort((a, b) => (b.trackCount || 0) - (a.trackCount || 0));
+  }
+
+  if (albums.length === 0) {
+    DOM.albumsGrid.innerHTML = `
+      <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">
+        <i data-lucide="disc" style="font-size: 2.5rem; margin-bottom: 10px; opacity: 0.5;"></i>
+        <p>Nenhum lançamento encontrado para este filtro de discografia.</p>
+      </div>
+    `;
+    refreshIcons(DOM.albumsGrid);
+    return;
+  }
+
+  albums.forEach(album => {
+    const card = document.createElement('div');
+    card.className = 'album-card';
+    card.id = `albumCard-${album.id}`;
+
+    const coverSrc = album.cover || album.coverThumb || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80';
+    
+    // Classes de badge de tipo
+    let typeClass = '';
+    if (album.recordType === 'single' || album.recordType === 'ep') typeClass = 'type-single';
+    else if (album.recordType === 'live') typeClass = 'type-live';
+    else if (album.recordType === 'compilation') typeClass = 'type-comp';
+
+    card.innerHTML = `
+      <div class="album-card-cover-wrapper">
+        <img src="${coverSrc}" class="album-card-cover" alt="${album.title}" loading="lazy">
+        <span class="album-year-badge">${album.releaseYear || 'Álbum'}</span>
+        <span class="album-type-badge ${typeClass}">${album.recordTypeLabel || 'Álbum'}</span>
+        <div class="album-cover-overlay">
+          <button class="btn-album-play-overlay" title="Ouvir Álbum Completo">
+            <i data-lucide="play"></i>
+          </button>
+        </div>
+      </div>
+      
+      <div class="album-card-body">
+        <h3 class="album-card-title" title="${album.title}">${album.title}</h3>
+        <p class="album-card-artist">${album.artist}</p>
+        
+        <div class="album-card-meta-row">
+          <span><i data-lucide="music-2"></i> ${album.trackCount > 0 ? `${album.trackCount} faixas` : 'Álbum Oficial'}</span>
+          <span><i data-lucide="disc"></i> ${album.source || 'Deezer / Apple'}</span>
+        </div>
+
+        <div class="album-card-actions">
+          <button class="btn-album-toggle-tracks" title="Ver lista de faixas do álbum">
+            <i data-lucide="list-music"></i>
+            <span class="btn-tracks-text">Ver Faixas</span>
+          </button>
+          <button class="btn-album-download-all" title="Baixar todas as músicas deste álbum">
+            <i data-lucide="download"></i>
+            <span>Baixar Álbum</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="album-tracks-drawer" id="albumDrawer-${album.id}">
+        <!-- Faixas carregadas sob demanda -->
+      </div>
+    `;
+
+    // Ações
+    const playOverlayBtn = card.querySelector('.btn-album-play-overlay');
+    playOverlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playFullAlbum(album.id);
+    });
+
+    const toggleTracksBtn = card.querySelector('.btn-album-toggle-tracks');
+    const drawer = card.querySelector(`#albumDrawer-${album.id}`);
+    toggleTracksBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleAlbumTracksDrawer(album.id, drawer, toggleTracksBtn);
+    });
+
+    const dlAlbumBtn = card.querySelector('.btn-album-download-all');
+    dlAlbumBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      downloadFullAlbum(album.id, album.title);
+    });
+
+    DOM.albumsGrid.appendChild(card);
+  });
+
+  refreshIcons(DOM.albumsGrid);
+}
+
+/**
+ * Expande ou recolhe a gaveta de faixas do álbum carregando sob demanda
+ */
+async function toggleAlbumTracksDrawer(albumId, drawerElem, btnElem) {
+  if (!drawerElem) return;
+
+  const isOpen = drawerElem.classList.contains('open');
+
+  if (isOpen) {
+    drawerElem.classList.remove('open');
+    if (btnElem) {
+      btnElem.classList.remove('expanded');
+      btnElem.querySelector('.btn-tracks-text').textContent = 'Ver Faixas';
+    }
+    return;
+  }
+
+  // Abre a gaveta
+  drawerElem.classList.add('open');
+  if (btnElem) {
+    btnElem.classList.add('expanded');
+    btnElem.querySelector('.btn-tracks-text').textContent = 'Ocultar Faixas';
+  }
+
+  // Se já tiver as faixas em cache, não refaz a requisição
+  if (albumTracksCache.has(albumId)) {
+    renderAlbumTracksInDrawer(albumTracksCache.get(albumId), drawerElem);
+    return;
+  }
+
+  drawerElem.innerHTML = `
+    <div style="text-align:center; padding: 15px; color: var(--text-muted); font-size: 0.78rem;">
+      <div class="spinner" style="margin: 0 auto 6px; width: 18px; height: 18px;"></div>
+      <span>Carregando faixas do álbum...</span>
+    </div>
+  `;
+
+  try {
+    const res = await fetch(`/api/album/${albumId}/tracks`);
+    const json = await res.json();
+
+    if (!json.success || !json.data || !json.data.tracks) {
+      throw new Error(json.error || 'Faixas indisponíveis');
+    }
+
+    const albumData = json.data;
+    albumTracksCache.set(albumId, albumData);
+    renderAlbumTracksInDrawer(albumData, drawerElem);
+  } catch (err) {
+    drawerElem.innerHTML = `<p style="color: var(--danger); text-align: center; font-size: 0.78rem; padding: 10px;">Não foi possível carregar as faixas.</p>`;
+  }
+}
+
+/**
+ * Renderiza as faixas na gaveta do álbum
+ */
+function renderAlbumTracksInDrawer(albumData, drawerElem) {
+  if (!drawerElem || !albumData || !albumData.tracks) return;
+
+  drawerElem.innerHTML = albumData.tracks.map((track, idx) => {
+    const isPlayingThis = AppState.currentTrack && (AppState.currentTrack.id === track.id || AppState.currentTrack.previewUrl === track.previewUrl);
+    const isDownloaded = isTrackDownloaded(track);
+
+    return `
+      <div class="album-track-item" data-track-index="${idx}">
+        <div class="album-track-item-left">
+          <span class="album-track-pos">${track.trackPosition || (idx + 1)}</span>
+          <span class="album-track-title" title="${track.title}">${track.title}</span>
+        </div>
+        <div class="album-track-item-right">
+          <span class="album-track-duration">${track.durationFormatted}</span>
+          <button class="btn-mini-play-track" title="Tocar faixa" data-action="play-track">
+            <i data-lucide="${isPlayingThis && AppState.isPlaying ? 'pause' : 'play'}"></i>
+          </button>
+          <button class="btn-mini-dl-track" title="Baixar faixa" data-action="dl-track">
+            <i data-lucide="${isDownloaded ? 'check-circle' : 'download'}"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Listeners das faixas na gaveta
+  drawerElem.querySelectorAll('.album-track-item').forEach((itemElem, idx) => {
+    const track = albumData.tracks[idx];
+
+    // Clique no play
+    const playBtn = itemElem.querySelector('[data-action="play-track"]');
+    if (playBtn) {
+      playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        AppState.trackList = albumData.tracks;
+        AppState.currentTrackIndex = idx;
+        playTrack(track);
+        renderAlbumTracksInDrawer(albumData, drawerElem);
+      });
+    }
+
+    // Clique no download
+    const dlBtn = itemElem.querySelector('[data-action="dl-track"]');
+    if (dlBtn) {
+      dlBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startAutoDownload(track);
+      });
+    }
+
+    // Clique no item da faixa
+    itemElem.addEventListener('click', () => {
+      AppState.trackList = albumData.tracks;
+      AppState.currentTrackIndex = idx;
+      playTrack(track);
+      renderAlbumTracksInDrawer(albumData, drawerElem);
+    });
+  });
+
+  refreshIcons(drawerElem);
+}
+
+/**
+ * Toca o álbum completo sequencialmente a partir da 1ª faixa
+ */
+async function playFullAlbum(albumId) {
+  try {
+    let albumData = albumTracksCache.get(albumId);
+    if (!albumData) {
+      showToast('Carregando Álbum', 'Buscando faixas para reprodução...', 'info');
+      const res = await fetch(`/api/album/${albumId}/tracks`);
+      const json = await res.json();
+      if (!json.success || !json.data) throw new Error(json.error);
+      albumData = json.data;
+      albumTracksCache.set(albumId, albumData);
+    }
+
+    if (!albumData.tracks || albumData.tracks.length === 0) {
+      showToast('Aviso', 'Este álbum não possui faixas disponíveis.', 'warning');
+      return;
+    }
+
+    AppState.trackList = albumData.tracks;
+    AppState.currentTrackIndex = 0;
+    playTrack(albumData.tracks[0]);
+
+    showToast('Reproduzindo Álbum 💿', `"${albumData.title}" (${albumData.tracks.length} músicas)`, 'success');
+  } catch (err) {
+    showToast('Erro ao Tocar Álbum', err.message, 'error');
+  }
+}
+
+/**
+ * Baixa todas as músicas do álbum completo em lote
+ */
+async function downloadFullAlbum(albumId, albumTitle = 'Álbum') {
+  try {
+    let albumData = albumTracksCache.get(albumId);
+    if (!albumData) {
+      showToast('Enfileirando Álbum 🚀', `Obtendo faixas de "${albumTitle}" para download...`, 'info');
+      const res = await fetch(`/api/album/${albumId}/tracks`);
+      const json = await res.json();
+      if (!json.success || !json.data) throw new Error(json.error);
+      albumData = json.data;
+      albumTracksCache.set(albumId, albumData);
+    }
+
+    const tracks = albumData.tracks || [];
+    if (tracks.length === 0) {
+      showToast('Aviso', 'Nenhuma faixa encontrada no álbum.', 'warning');
+      return;
+    }
+
+    const pendingTracks = tracks.filter(t => !isTrackDownloaded(t) && !AppState.activeDownloads.has(t.id));
+
+    if (pendingTracks.length === 0) {
+      showToast('Tudo Baixado! 🎉', `Todas as músicas de "${albumData.title}" já estão salvas no seu computador.`, 'info');
+      return;
+    }
+
+    showToast('Baixando Álbum Completo 📥', `Enfileirando ${pendingTracks.length} faixas de "${albumData.title}" para ${AppState.musicFolderPath}...`, 'success');
+    updateTrafficUI(2, pendingTracks.length);
+
+    const promises = pendingTracks.map(t => startAutoDownload(t).catch(() => null));
+    await Promise.allSettled(promises);
+
+    updateTrafficUI(0, 0);
+    showToast('Álbum Completo Salvo! 🎉', `Todas as músicas de "${albumData.title}" foram processadas com sucesso!`, 'success');
+  } catch (err) {
+    showToast('Erro no Download do Álbum', err.message, 'error');
+  }
+}
+
 

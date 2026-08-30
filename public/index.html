@@ -145,6 +145,10 @@
               <i data-lucide="sparkles"></i>
               <span>4 Motores Unificados</span>
             </button>
+            <button class="search-tab-btn" data-mode="discography" title="Busca de discografia completa por álbuns de estúdio, EPs e singles">
+              <i data-lucide="library"></i>
+              <span>Discografia</span>
+            </button>
             <button class="search-tab-btn" data-mode="spotify" title="Pesquisa direta ou link de playlist/faixa do Spotify">
               <i data-lucide="music-4"></i>
               <span>Spotify</span>
@@ -179,7 +183,7 @@
                 type="text" 
                 id="searchInput" 
                 class="search-input" 
-                placeholder="Digite música, artista, remix ou cole link do Spotify (ex: https://open.spotify.com/playlist/...)..." 
+                placeholder="Digite música, artista, álbum ou cole link do Spotify (ex: https://open.spotify.com/album/...)..." 
                 autocomplete="off"
                 required
               >
@@ -198,40 +202,36 @@
             <span class="search-engines-label"><i data-lucide="globe"></i> Fontes Conectadas:</span>
             <span class="engine-pill engine-deezer"><i data-lucide="disc"></i> Deezer</span>
             <span class="engine-pill engine-apple"><i data-lucide="music"></i> Apple Music</span>
-            <span class="engine-pill engine-spotify"><i data-lucide="music-4"></i> Spotify API</span>
-            <span class="engine-pill engine-youtube"><i data-lucide="youtube"></i> YouTube</span>
+            <span class="engine-pill engine-spotify"><i data-lucide="music-4"></i> Spotify</span>
+            <span class="engine-pill engine-yt"><i data-lucide="youtube"></i> YouTube</span>
           </div>
 
-          <!-- Sugestões Rápidas de Artistas e Músicas -->
-          <div class="quick-suggestions" id="artistSuggestions">
-            <span class="suggestions-label">Sugestões em Destaque:</span>
-            <div class="suggestion-chips">
-              <button type="button" class="suggestion-chip" data-search="Dream Theater">Dream Theater</button>
-              <button type="button" class="suggestion-chip" data-search="Van Halen">Van Halen</button>
-              <button type="button" class="suggestion-chip" data-search="Dr. Sin">Dr. Sin</button>
-              <button type="button" class="suggestion-chip" data-search="Golpe de Estado">Golpe de Estado</button>
-              <button type="button" class="suggestion-chip" data-search="Angra">Angra</button>
-              <button type="button" class="suggestion-chip" data-search="Sepultura">Sepultura</button>
-              <button type="button" class="suggestion-chip" data-search="Die With A Smile">Die With A Smile</button>
-              <button type="button" class="suggestion-chip" data-search="Queen">Queen</button>
-              <button type="button" class="suggestion-chip" data-search="Pink Floyd">Pink Floyd</button>
-              <button type="button" class="suggestion-chip" data-search="Legião Urbana">Legião Urbana</button>
+          <!-- Sugestões Rápidas de Artistas e Hits -->
+          <div class="artist-suggestions" id="artistSuggestions">
+            <span class="suggestions-label"><i data-lucide="trending-up"></i> Tendências:</span>
+            <div class="suggestion-chips-wrapper">
+              <button type="button" class="suggestion-chip" data-search="Queen">👑 Queen</button>
+              <button type="button" class="suggestion-chip" data-search="Pink Floyd">🌈 Pink Floyd</button>
+              <button type="button" class="suggestion-chip" data-search="Coldplay">✨ Coldplay</button>
+              <button type="button" class="suggestion-chip" data-search="Dream Theater">🎸 Dream Theater</button>
+              <button type="button" class="suggestion-chip" data-search="Van Halen">⚡ Van Halen</button>
+              <button type="button" class="suggestion-chip" data-search="Iron Maiden">🔥 Iron Maiden</button>
+              <button type="button" class="suggestion-chip" data-search="Die With A Smile">🌟 Die With A Smile</button>
             </div>
           </div>
         </div>
 
-        <!-- Seção de Gêneros Musicais -->
+        <!-- Seção de Estilos / Gêneros Musicais -->
         <section class="genres-section" id="genresSection">
           <div class="section-header">
             <div>
               <h2 class="section-title">
-                <i data-lucide="layers" class="section-icon"></i>
+                <i data-lucide="disc-3" class="section-icon"></i>
                 Estilos & Gêneros Musicais
               </h2>
-              <p class="section-desc">Selecione um estilo para carregar os artistas consagrados e sucessos do gênero</p>
+              <p class="section-desc">Selecione um estilo para explorar artistas consagrados e discografias completas</p>
             </div>
           </div>
-
           <div class="genres-grid" id="genresGrid">
             <div class="loading-genres">
               <div class="spinner"></div>
@@ -240,13 +240,13 @@
           </div>
         </section>
 
-        <!-- Seção de Artistas do Gênero Selecionado -->
+        <!-- Seção de Artistas do Gênero -->
         <section class="artists-section" id="artistsSection" style="display: none;">
           <div class="section-header">
             <div>
               <h2 class="section-title" id="artistsSectionTitle">
                 <i data-lucide="users" class="section-icon"></i>
-                Artistas em Destaque
+                Artistas do Gênero
               </h2>
               <p class="section-desc" id="artistsSectionSubtitle">Selecione um artista para ver e baixar todas as músicas da discografia</p>
             </div>
@@ -301,9 +301,45 @@
           </div>
         </div>
 
-        <!-- Seção de Resultados da Busca / Músicas -->
+        <!-- Seção de Resultados da Busca / Músicas e Discografia -->
         <section class="results-section" id="resultsSection">
-          <div class="section-header">
+          
+          <!-- Alternador de Visualização: Músicas Mais Tocadas vs Discografia por Álbuns -->
+          <div class="results-view-mode-bar" id="resultsViewModeBar" style="display: none;">
+            <div class="view-mode-tabs">
+              <button type="button" class="view-mode-tab active" id="btnViewTracksMode" title="Ver ranking de faixas mais tocadas">
+                <i data-lucide="flame"></i>
+                <span>Músicas Mais Tocadas</span>
+                <span class="view-mode-badge" id="tracksCountTabBadge">0</span>
+              </button>
+              <button type="button" class="view-mode-tab" id="btnViewAlbumsMode" title="Ver discografia oficial organizada por álbuns de estúdio, EPs e singles">
+                <i data-lucide="disc"></i>
+                <span>Discografia por Álbuns</span>
+                <span class="view-mode-badge" id="albumsCountTabBadge">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra de Filtros e Ordenação de Discografia (Exibida no modo álbuns) -->
+          <div class="discography-filter-bar" id="discographyFilterBar" style="display: none;">
+            <div class="discography-type-chips" id="discographyTypeChips">
+              <button type="button" class="disco-chip active" data-type="all">Todos os Lançamentos (<span id="discoCountAll">0</span>)</button>
+              <button type="button" class="disco-chip" data-type="album">Álbuns de Estúdio (<span id="discoCountStudio">0</span>)</button>
+              <button type="button" class="disco-chip" data-type="single">Singles & EPs (<span id="discoCountSingles">0</span>)</button>
+              <button type="button" class="disco-chip" data-type="live_comp">Ao Vivo & Coletâneas (<span id="discoCountLive">0</span>)</button>
+            </div>
+            <div class="discography-sort-wrapper">
+              <label for="discoSortSelect"><i data-lucide="arrow-up-down"></i> Ordenar:</label>
+              <select id="discoSortSelect" class="disco-sort-select">
+                <option value="year_desc">Mais Recentes ➔ Mais Antigos</option>
+                <option value="year_asc">Mais Antigos ➔ Mais Recentes (Cronológico)</option>
+                <option value="title_asc">Nome do Álbum (A-Z)</option>
+                <option value="tracks_desc">Mais Faixas</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="section-header" id="tracksSectionHeader">
             <div>
               <h2 class="section-title" id="resultsTitle">
                 <i data-lucide="flame" class="section-icon"></i>
@@ -320,9 +356,14 @@
             </div>
           </div>
 
-          <!-- Grid de Músicas -->
+          <!-- Grid de Músicas (Modo Músicas Mais Tocadas) -->
           <div class="tracks-grid" id="tracksGrid">
             <!-- Os cards de faixas serão carregados aqui dinamicamente -->
+          </div>
+
+          <!-- Grid de Álbuns de Discografia (Modo Discografia por Álbuns) -->
+          <div class="albums-grid" id="albumsGrid" style="display: none;">
+            <!-- Os cards de álbuns de discografia serão carregados aqui dinamicamente -->
           </div>
 
           <!-- Estado Vazio / Sem Resultados -->
@@ -330,7 +371,7 @@
             <div class="empty-icon">
               <i data-lucide="music"></i>
             </div>
-            <h3 class="empty-title">Nenhuma música encontrada</h3>
+            <h3 class="empty-title">Nenhuma música ou álbum encontrado</h3>
             <p class="empty-desc">Tente digitar outros termos ou busque por "YouTube / Raras / Ao Vivo".</p>
           </div>
 

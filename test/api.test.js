@@ -366,6 +366,42 @@ https://example.com/pinkfloyd.mp3`;
     }
   });
 
+  // 19. Teste de Busca e Listagem de Discografia por Álbuns Oficiais
+  let sampleAlbumId = null;
+  await test('19. Listagem de Discografia Oficial por Álbuns (Estúdio, EPs, Singles e Ao Vivo)', async () => {
+    const disco = await musicService.getArtistDiscographyAlbums('Queen');
+    assert(disco.artist, 'Deve conter dados do artista');
+    assert.strictEqual(disco.artist.name, 'Queen');
+    assert(Array.isArray(disco.albums), 'Deve retornar array de álbuns');
+    assert(disco.total >= 10, 'Queen deve ter ao menos 10 lançamentos catalogados');
+    assert(disco.stats, 'Deve conter estatísticas de discografia');
+    assert(disco.stats.studioAlbumsCount >= 5, 'Deve conter álbuns de estúdio');
+
+    // Valida propriedades do primeiro álbum
+    const firstAlbum = disco.albums[0];
+    assert(firstAlbum.id, 'Álbum deve ter ID');
+    assert(firstAlbum.title, 'Álbum deve ter título');
+    assert(firstAlbum.cover, 'Álbum deve ter capa');
+    assert(firstAlbum.recordTypeLabel, 'Álbum deve ter rótulo de tipo');
+    assert(firstAlbum.releaseYear, 'Álbum deve ter ano de lançamento');
+
+    sampleAlbumId = disco.albums.find(a => !String(a.id).startsWith('itunes_'))?.id || disco.albums[0].id;
+  });
+
+  // 20. Teste de Obtenção de Detalhes e Faixas Oficiais do Álbum
+  await test('20. Obtenção de Detalhes e Faixas Numeradas do Álbum', async () => {
+    assert(sampleAlbumId, 'ID de álbum necessário para teste');
+    const albumData = await musicService.getAlbumDetailsAndTracks(sampleAlbumId);
+
+    assert(albumData.id, 'Deve conter ID do álbum');
+    assert(albumData.title, 'Deve conter título do álbum');
+    assert(Array.isArray(albumData.tracks), 'Deve retornar array de faixas');
+    assert(albumData.tracks.length > 0, 'Álbum deve conter faixas');
+    assert(albumData.tracks[0].trackPosition === 1, 'Primeira faixa deve ter posição #1');
+    assert(albumData.tracks[0].title, 'Faixa deve conter título');
+    assert(typeof albumData.tracks[0].duration === 'number', 'Faixa deve conter duração em segundos');
+  });
+
   console.log('\n====================================================');
   console.log(`📊  Resultados: ${passed} passaram, ${failed} falharam.`);
   console.log('====================================================\n');

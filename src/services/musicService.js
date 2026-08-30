@@ -807,6 +807,300 @@ async function searchUnified(query, limit = 50) {
 }
 
 /**
+ * Busca a discografia oficial completa de um artista organizada por álbuns
+ * @param {string|number} artistIdent Nome ou ID do artista
+ */
+async function getArtistDiscographyAlbums(artistIdent) {
+  const isNumeric = /^\d+$/.test(String(artistIdent).trim());
+  let artist = null;
+  let artistName = String(artistIdent).trim();
+
+  // 1. Resolve o perfil do artista
+  if (isNumeric) {
+    try {
+      const aRes = await fetch(`https://api.deezer.com/artist/${artistIdent}`);
+      if (aRes.ok) {
+        const aData = await aRes.json();
+        if (aData.name) {
+          artist = {
+            id: String(aData.id),
+            name: aData.name,
+            picture: aData.picture_big || aData.picture_medium || aData.picture,
+            nbFan: aData.nb_fan || 0,
+            link: aData.link
+          };
+          artistName = aData.name;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!artist) {
+    artist = await fetchIndividualArtistProfile(artistName);
+    artistName = artist.name;
+  }
+
+  const albumMap = new Map();
+  const cleanTargetArtist = cleanStringForMatch(artistName);
+
+  // 2. Consulta paralela em Deezer e iTunes para álbuns
+  const [deezerAlbumsRes, itunesAlbumsRes] = await Promise.allSettled([
+    artist.id && !artist.id.startsWith('custom_')
+      ? fetch(`https://api.deezer.com/artist/${artist.id}/albums?limit=150`).then(r => r.json())
+      : fetch(`https://api.deezer.com/search/album?q=artist:"${encodeURIComponent(artistName)}"&limit=150`).then(r => r.json()),
+    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(artistName)}&entity=album&limit=100&country=BR`).then(r => r.json())
+  ]);
+
+  // Processa álbuns Deezer
+  if (deezerAlbumsRes.status === 'fulfilled' && deezerAlbumsRes.value?.data) {
+    deezerAlbumsRes.value.data.forEach(a => {
+      const titleLower = (a.title || '').toLowerCase();
+      let recordType = a.record_type || 'album';
+      let recordTypeLabel = 'Álbum de Estúdio';
+
+      if (recordType === 'single' || titleLower.includes(' - single')) {
+        recordType = 'single';
+        recordTypeLabel = 'Single';
+      } else if (recordType === 'ep' || titleLower.includes(' - ep')) {
+        recordType = 'ep';
+        recordTypeLabel = 'EP';
+      } else if (
+        recordType === 'compile' || 
+        titleLower.includes('greatest hits') || 
+        titleLower.includes('best of') || 
+        titleLower.includes('coletânea') || 
+        titleLower.includes('anthology') ||
+        titleLower.includes('essentials') ||
+        titleLower.includes('gold')
+      ) {
+        recordType = 'compilation';
+        recordTypeLabel = 'Coletânea';
+      } else if (titleLower.includes('live') || titleLower.includes('ao vivo') || titleLower.includes('in concert') || titleLower.includes('at the ')) {
+        recordType = 'live';
+        recordTypeLabel = 'Álbum Ao Vivo';
+      }
+
+      const releaseYear = a.release_date ? String(a.release_date).split('-')[0] : (a.release_date || 'Desconhecido');
+      const cleanTitle = cleanStringForMatch(a.title);
+
+      const albumObj = {
+        id: String(a.id),
+        title: a.title,
+        artist: artist.name,
+        cover: a.cover_xl || a.cover_big || a.cover_medium || a.cover,
+        coverThumb: a.cover_medium || a.cover_small || a.cover,
+        releaseDate: a.release_date || '',
+        releaseYear: releaseYear,
+        recordType,
+        recordTypeLabel,
+        trackCount: a.nb_tracks || 0,
+        explicitLyrics: !!a.explicit_lyrics,
+        fans: a.fans || 0,
+        genreId: a.genre_id || 0,
+        link: a.link,
+        source: 'Deezer'
+      };
+
+      albumMap.set(cleanTitle, albumObj);
+    });
+  }
+
+  // Processa álbuns iTunes para enriquecer capas e incluir raridades
+  if (itunesAlbumsRes.status === 'fulfilled' && itunesAlbumsRes.value?.results) {
+    itunesAlbumsRes.value.results.forEach(a => {
+      const itArtistClean = cleanStringForMatch(a.artistName || '');
+      const matchArtist = itArtistClean.includes(cleanTargetArtist) || cleanTargetArtist.includes(itArtistClean);
+      if (!matchArtist) return;
+
+      const cleanTitle = cleanStringForMatch(a.collectionName || '');
+      const highResCover = a.artworkUrl100 ? a.artworkUrl100.replace('100x100bb', '600x600bb') : null;
+      const releaseYear = a.releaseDate ? a.releaseDate.substring(0, 4) : 'Desconhecido';
+
+      let recordType = 'album';
+      let recordTypeLabel = 'Álbum de Estúdio';
+      const titleLower = (a.collectionName || '').toLowerCase();
+
+      if (titleLower.includes(' - single') || a.trackCount === 1) {
+        recordType = 'single';
+        recordTypeLabel = 'Single';
+      } else if (titleLower.includes(' - ep') || (a.trackCount >= 2 && a.trackCount <= 5)) {
+        recordType = 'ep';
+        recordTypeLabel = 'EP';
+      } else if (titleLower.includes('greatest hits') || titleLower.includes('best of') || titleLower.includes('coletânea') || titleLower.includes('anthology')) {
+        recordType = 'compilation';
+        recordTypeLabel = 'Coletânea';
+      } else if (titleLower.includes('live') || titleLower.includes('ao vivo')) {
+        recordType = 'live';
+        recordTypeLabel = 'Álbum Ao Vivo';
+      }
+
+      if (albumMap.has(cleanTitle)) {
+        const existing = albumMap.get(cleanTitle);
+        if (!existing.cover && highResCover) existing.cover = highResCover;
+        if (!existing.releaseDate && a.releaseDate) existing.releaseDate = a.releaseDate;
+        if (existing.trackCount === 0 && a.trackCount) existing.trackCount = a.trackCount;
+      } else {
+        albumMap.set(cleanTitle, {
+          id: `itunes_${a.collectionId}`,
+          title: a.collectionName,
+          artist: a.artistName || artist.name,
+          cover: highResCover || a.artworkUrl100,
+          coverThumb: a.artworkUrl100 || a.artworkUrl60,
+          releaseDate: a.releaseDate ? a.releaseDate.substring(0, 10) : '',
+          releaseYear,
+          recordType,
+          recordTypeLabel,
+          trackCount: a.trackCount || 0,
+          explicitLyrics: a.collectionExplicitness === 'explicit',
+          fans: 0,
+          genreId: 0,
+          link: a.collectionViewUrl,
+          source: 'Apple Music'
+        });
+      }
+    });
+  }
+
+  // Converte para array e ordena por ano mais recente por padrão
+  const allAlbums = Array.from(albumMap.values()).sort((a, b) => {
+    const yearA = parseInt(a.releaseYear, 10) || 0;
+    const yearB = parseInt(b.releaseYear, 10) || 0;
+    return yearB - yearA;
+  });
+
+  // Estatísticas da discografia
+  const studioAlbumsCount = allAlbums.filter(a => a.recordType === 'album').length;
+  const singlesCount = allAlbums.filter(a => a.recordType === 'single' || a.recordType === 'ep').length;
+  const liveAndCompCount = allAlbums.filter(a => a.recordType === 'live' || a.recordType === 'compilation').length;
+
+  return {
+    artist,
+    total: allAlbums.length,
+    stats: {
+      totalAlbums: allAlbums.length,
+      studioAlbumsCount,
+      singlesCount,
+      liveAndCompCount
+    },
+    albums: allAlbums
+  };
+}
+
+/**
+ * Obtém detalhes completos e todas as faixas de um álbum
+ * @param {string|number} albumId ID do álbum no Deezer ou iTunes
+ */
+async function getAlbumDetailsAndTracks(albumId) {
+  const idStr = String(albumId).trim();
+
+  // Caso seja ID do Deezer
+  if (!idStr.startsWith('itunes_')) {
+    try {
+      const [albumRes, tracksRes] = await Promise.all([
+        fetch(`https://api.deezer.com/album/${idStr}`),
+        fetch(`https://api.deezer.com/album/${idStr}/tracks?limit=100`)
+      ]);
+
+      if (albumRes.ok) {
+        const albumData = await albumRes.json();
+        const tracksData = tracksRes.ok ? await tracksRes.json() : { data: [] };
+
+        const tracks = (tracksData.data || albumData.tracks?.data || []).map((t, idx) => {
+          return {
+            id: String(t.id),
+            trackPosition: t.track_position || (idx + 1),
+            title: t.title,
+            artist: t.artist?.name || albumData.artist?.name || 'Artista',
+            album: albumData.title,
+            albumId: String(albumData.id),
+            duration: t.duration || 0,
+            durationFormatted: formatDuration(t.duration || 0),
+            previewUrl: t.preview || '',
+            albumCover: albumData.cover_xl || albumData.cover_big || albumData.cover_medium || albumData.cover,
+            albumCoverThumb: albumData.cover_medium || albumData.cover_small || albumData.cover,
+            explicitLyrics: !!t.explicit_lyrics,
+            rank: t.rank || 0,
+            source: 'Deezer'
+          };
+        });
+
+        return {
+          id: String(albumData.id),
+          title: albumData.title,
+          artist: albumData.artist?.name || 'Artista',
+          cover: albumData.cover_xl || albumData.cover_big || albumData.cover_medium,
+          coverThumb: albumData.cover_medium || albumData.cover_small,
+          releaseDate: albumData.release_date || '',
+          releaseYear: albumData.release_date ? albumData.release_date.substring(0, 4) : '',
+          label: albumData.label || '',
+          genres: albumData.genres?.data?.map(g => g.name) || [],
+          totalDuration: albumData.duration || 0,
+          totalDurationFormatted: formatDuration(albumData.duration || 0),
+          totalTracks: tracks.length,
+          tracks
+        };
+      }
+    } catch (err) {
+      console.warn(`[MusicService] Erro ao buscar álbum Deezer ${albumId}:`, err.message);
+    }
+  }
+
+  // Caso seja ID do iTunes ou fallback
+  const itunesId = idStr.replace('itunes_', '');
+  try {
+    const itRes = await fetch(`https://itunes.apple.com/lookup?id=${itunesId}&entity=song&country=BR`);
+    if (itRes.ok) {
+      const itData = await itRes.json();
+      if (itData.results && itData.results.length > 0) {
+        const albumInfo = itData.results[0];
+        const rawTracks = itData.results.slice(1);
+
+        const tracks = rawTracks.map((t, idx) => {
+          const durSec = Math.round((t.trackTimeMillis || 0) / 1000);
+          return {
+            id: String(t.trackId),
+            trackPosition: t.trackNumber || (idx + 1),
+            title: t.trackName,
+            artist: t.artistName || albumInfo.artistName,
+            album: albumInfo.collectionName,
+            albumId: String(albumInfo.collectionId),
+            duration: durSec,
+            durationFormatted: formatDuration(durSec),
+            previewUrl: t.previewUrl || '',
+            albumCover: t.artworkUrl100 ? t.artworkUrl100.replace('100x100bb', '600x600bb') : null,
+            albumCoverThumb: t.artworkUrl100 || t.artworkUrl60,
+            explicitLyrics: t.trackExplicitness === 'explicit',
+            rank: 0,
+            source: 'Apple Music'
+          };
+        });
+
+        const highResCover = albumInfo.artworkUrl100 ? albumInfo.artworkUrl100.replace('100x100bb', '600x600bb') : null;
+        return {
+          id: String(albumInfo.collectionId),
+          title: albumInfo.collectionName,
+          artist: albumInfo.artistName,
+          cover: highResCover || albumInfo.artworkUrl100,
+          coverThumb: albumInfo.artworkUrl100 || albumInfo.artworkUrl60,
+          releaseDate: albumInfo.releaseDate ? albumInfo.releaseDate.substring(0, 10) : '',
+          releaseYear: albumInfo.releaseDate ? albumInfo.releaseDate.substring(0, 4) : '',
+          label: albumInfo.copyright || '',
+          genres: [albumInfo.primaryGenreName].filter(Boolean),
+          totalDuration: tracks.reduce((acc, t) => acc + t.duration, 0),
+          totalDurationFormatted: formatDuration(tracks.reduce((acc, t) => acc + t.duration, 0)),
+          totalTracks: tracks.length,
+          tracks
+        };
+      }
+    }
+  } catch (err) {
+    console.warn(`[MusicService] Erro ao buscar álbum iTunes ${albumId}:`, err.message);
+  }
+
+  throw new Error(`Não foi possível obter as faixas do álbum ${albumId}.`);
+}
+
+/**
  * Busca de músicas por palavra-chave
  */
 async function searchTracks(query, limit = 30) {
@@ -822,9 +1116,12 @@ module.exports = {
   getGenres,
   getArtistsByGenre,
   getArtistFullDiscography,
+  getArtistDiscographyAlbums,
+  getAlbumDetailsAndTracks,
   getTopTracksByGenre,
   searchTracks,
   searchArtists,
   searchUnified,
   formatDuration
 };
+

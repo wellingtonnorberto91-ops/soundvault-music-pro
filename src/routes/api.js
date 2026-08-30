@@ -172,6 +172,58 @@ router.get('/artist/top', async (req, res) => {
 });
 
 /**
+ * GET /api/artist/discography
+ * Retorna a discografia completa do artista organizada por álbuns oficiais
+ * Query params: name (string) ou id (string)
+ */
+router.get('/artist/discography', async (req, res) => {
+  try {
+    const artistIdent = req.query.name || req.query.id || req.query.q;
+    if (!artistIdent) {
+      return res.status(400).json({
+        success: false,
+        error: 'O parâmetro "name" ou "id" é obrigatório.'
+      });
+    }
+    const result = await musicService.getArtistDiscographyAlbums(artistIdent);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/artist/discography:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/artist/:artistId/discography
+ * Retorna todos os álbuns da discografia de um artista por ID
+ */
+router.get('/artist/:artistId/discography', async (req, res) => {
+  try {
+    const { artistId } = req.params;
+    const result = await musicService.getArtistDiscographyAlbums(artistId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error(`Erro ao listar discografia do artista ${req.params.artistId}:`, error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/album/:albumId/tracks
+ * Retorna as faixas completas de um álbum específico
+ */
+router.get('/album/:albumId/tracks', async (req, res) => {
+  try {
+    const { albumId } = req.params;
+    const result = await musicService.getAlbumDetailsAndTracks(albumId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error(`Erro ao obter faixas do álbum ${req.params.albumId}:`, error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
  * GET /api/genre/top
  * Busca os maiores sucessos por gênero
  * Query params: genreId (number), limit (number)
