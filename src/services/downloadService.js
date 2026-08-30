@@ -934,6 +934,124 @@ async function enrichAllDownloadedTracks() {
 }
 
 /**
+ * Atualiza os metadados (Tags ID3 / Ficha Técnica) de uma música local e renomeia o arquivo com segurança se necessário
+ * @param {object} param0 { oldFileName, title, artist, album, year, genre, coverUrl }
+ */
+function updateTrackTags({ oldFileName, title, artist, album, year, genre, coverUrl }) {
+  ensureMusicFolderExists();
+
+  if (!oldFileName) {
+    throw new Error('Nome do arquivo original não fornecido.');
+  }
+
+  const safeOldName = path.basename(oldFileName);
+  const oldFullPath = path.join(MUSIC_FOLDER, safeOldName);
+
+  if (!fs.existsSync(oldFullPath)) {
+    throw new Error(`Arquivo "${safeOldName}" não encontrado na pasta de músicas.`);
+  }
+
+  const newArtist = (artist || '').trim() || 'Artista';
+  const newTitle = (title || '').trim() || 'Musica';
+  const safeArtist = sanitizeFilename(newArtist);
+  const safeTitle = sanitizeFilename(newTitle);
+  const newFileName = `${safeArtist} - ${safeTitle}.mp3`;
+  const newFullPath = path.join(MUSIC_FOLDER, newFileName);
+
+  let finalFileName = safeOldName;
+  let finalFullPath = oldFullPath;
+
+  // Se o nome do arquivo foi alterado, renomeia com segurança
+  if (newFileName.toLowerCase() !== safeOldName.toLowerCase()) {
+    if (fs.existsSync(newFullPath)) {
+      throw new Error(`Já existe um arquivo salvo com o nome "${newFileName}". Escolha outro título ou artista.`);
+    }
+
+    try {
+      fs.renameSync(oldFullPath, newFullPath);
+      finalFileName = newFileName;
+      finalFullPath = newFullPath;
+      console.log(`[DownloadService] Arquivo renomeado com sucesso: "${safeOldName}" -> "${newFileName}"`);
+    } catch (err) {
+      throw new Error(`Erro ao renomear arquivo físico no disco: ${err.message}`);
+    }
+  }
+
+  // Atualiza o cache de metadados
+  const cache = loadMetadataCache();
+  const oldKey = safeOldName.toLowerCase();
+  const newKey = finalFileName.toLowerCase();
+
+  const previousData = cache[oldKey] || {};
+  if (oldKey !== newKey) {
+    delete cache[oldKey];
+  }
+
+  const updatedMetadata = {
+    ...previousData,
+    fileName: finalFileName,
+    fullPath: finalFullPath,
+    title: newTitle,
+    artist: newArtist,
+    album: (album || previousData.album || 'Álbum').trim(),
+    releaseYear: year ? String(year).trim() : (previousData.releaseYear || '2024'),
+    genre: (genre || previousData.genre || 'Rock / Pop').trim(),
+    albumCover: coverUrl || previousData.albumCover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80',
+    albumCoverThumb: coverUrl || previousData.albumCoverThumb || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&q=80',
+    source: 'Editado Manualmente',
+    updatedAt: new Date().toISOString()
+  };
+
+  cache[newKey] = updatedMetadata;
+  saveMetadataCache();
+
+  // Sincroniza com playlists salvas se houver arquivo playlists.json
+  try {
+    const playlistsPath = path.join(__dirname, '../../data/playlists.json');
+    if (fs.existsSync(playlistsPath)) {
+      const rawPl = fs.readFileSync(playlistsPath, 'utf-8');
+      const playlists = JSON.parse(rawPl);
+      let changed = false;
+
+      playlists.forEach(pl => {
+        if (Array.isArray(pl.tracks)) {
+          pl.tracks.forEach(t => {
+            if (t.fileName === safeOldName || t.fileName === finalFileName) {
+              t.fileName = finalFileName;
+              t.title = newTitle;
+              t.artist = newArtist;
+              if (album) t.album = album;
+              if (coverUrl) t.cover = coverUrl;
+              changed = true;
+            }
+          });
+        }
+      });
+
+      if (changed) {
+        fs.writeFileSync(playlistsPath, JSON.stringify(playlists, null, 2), 'utf-8');
+        console.log('[DownloadService] Playlists sincronizadas com os novos metadados da faixa.');
+      }
+    }
+  } catch (syncErr) {
+    console.warn('[DownloadService] Erro ao sincronizar playlists após edição de tags:', syncErr.message);
+  }
+
+  const stats = fs.statSync(finalFullPath);
+  const sizeInMB = (stats.size / (1024 * 1024)).toFixed(2);
+
+  return {
+    ...updatedMetadata,
+    fileSize: `${sizeInMB} MB`,
+    sizeInMB,
+    sizeBytes: stats.size,
+    isComplete: stats.size >= MIN_COMPLETE_FILE_SIZE,
+    createdAt: stats.birthtime || stats.mtime,
+    modifiedAt: stats.mtime
+  };
+}
+
+/**
  * Obtém o status atual de tráfego de download
  */
 function getTrafficStatus() {
@@ -952,6 +1070,7 @@ module.exports = {
   getTrackEnrichedInfo,
   getTrackLyrics,
   enrichAllDownloadedTracks,
+  updateTrackTags,
   deleteDownloadedTrack,
   openMusicFolderInExplorer,
   getTrafficStatus,
@@ -959,4 +1078,5 @@ module.exports = {
   getOrInitYtDlp,
   downloadEvents
 };
+
 

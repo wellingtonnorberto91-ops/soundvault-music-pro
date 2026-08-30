@@ -8,6 +8,7 @@
     "dev": "node --watch server.js",
     "desktop": ".\\node_modules\\electron\\dist\\electron.exe main.electron.js",
     "electron": ".\\node_modules\\electron\\dist\\electron.exe main.electron.js",
+    "build:desktop": "build-desktop-app.bat",
     "test": "node test/api.test.js"
   },
   "keywords": [

@@ -12,6 +12,7 @@ const musicService = require('../services/musicService');
 const downloadService = require('../services/downloadService');
 const spotifyService = require('../services/spotifyService');
 const metricsService = require('../services/metricsService');
+const playlistService = require('../services/playlistService');
 
 /**
  * GET /api/spotify/resolve
@@ -553,6 +554,167 @@ router.get('/downloads/stream/:fileName', (req, res) => {
     }
   } catch (error) {
     res.status(500).send(`Erro ao reproduzir arquivo local: ${error.message}`);
+  }
+});
+
+/**
+ * POST /api/downloads/tags/update
+ * Atualiza os metadados (Tags ID3) de uma faixa e renomeia o arquivo físico se necessário
+ */
+router.post('/downloads/tags/update', (req, res) => {
+  try {
+    const updated = downloadService.updateTrackTags(req.body);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/tags/update:', error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/playlists
+ * Retorna todas as playlists do usuário com estatísticas
+ */
+router.get('/playlists', (req, res) => {
+  try {
+    const playlists = playlistService.getAllPlaylists();
+    res.json({ success: true, data: playlists });
+  } catch (error) {
+    console.error('Erro na rota GET /api/playlists:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/playlists
+ * Cria uma nova playlist personalizada
+ */
+router.post('/playlists', (req, res) => {
+  try {
+    const newPlaylist = playlistService.createPlaylist(req.body);
+    res.status(201).json({ success: true, data: newPlaylist });
+  } catch (error) {
+    console.error('Erro na rota POST /api/playlists:', error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/playlists/:id
+ * Retorna detalhes completos de uma playlist e suas faixas
+ */
+router.get('/playlists/:id', (req, res) => {
+  try {
+    const playlist = playlistService.getPlaylistById(req.params.id);
+    if (!playlist) {
+      return res.status(404).json({ success: false, error: 'Playlist não encontrada.' });
+    }
+    res.json({ success: true, data: playlist });
+  } catch (error) {
+    console.error(`Erro na rota GET /api/playlists/${req.params.id}:`, error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * PUT /api/playlists/:id
+ * Atualiza nome, descrição ou estilo da playlist
+ */
+router.put('/playlists/:id', (req, res) => {
+  try {
+    const updated = playlistService.updatePlaylist(req.params.id, req.body);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error(`Erro na rota PUT /api/playlists/${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * DELETE /api/playlists/:id
+ * Exclui uma playlist
+ */
+router.delete('/playlists/:id', (req, res) => {
+  try {
+    playlistService.deletePlaylist(req.params.id);
+    res.json({ success: true, message: 'Playlist excluída com sucesso.' });
+  } catch (error) {
+    console.error(`Erro na rota DELETE /api/playlists/${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/playlists/:id/tracks
+ * Adiciona uma música à playlist
+ */
+router.post('/playlists/:id/tracks', (req, res) => {
+  try {
+    const updated = playlistService.addTrackToPlaylist(req.params.id, req.body);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error(`Erro ao adicionar música na playlist ${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * DELETE /api/playlists/:id/tracks/:trackIdentifier
+ * Remove uma música da playlist
+ */
+router.delete('/playlists/:id/tracks/:trackIdentifier', (req, res) => {
+  try {
+    const updated = playlistService.removeTrackFromPlaylist(req.params.id, req.params.trackIdentifier);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error(`Erro ao remover música da playlist ${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/playlists/:id/reorder
+ * Reordena as músicas de uma playlist
+ */
+router.post('/playlists/:id/reorder', (req, res) => {
+  try {
+    const { tracks } = req.body;
+    const updated = playlistService.reorderPlaylistTracks(req.params.id, tracks);
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error(`Erro ao reordenar playlist ${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/playlists/:id/export
+ * Exporta playlist como arquivo .m3u ou .json para download
+ */
+router.get('/playlists/:id/export', (req, res) => {
+  try {
+    const format = req.query.format || 'm3u';
+    const result = playlistService.exportPlaylist(req.params.id, format);
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(result.fileName)}"`);
+    res.setHeader('Content-Type', result.contentType);
+    res.send(result.content);
+  } catch (error) {
+    console.error(`Erro ao exportar playlist ${req.params.id}:`, error);
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/playlists/import
+ * Importa playlist a partir de M3U ou JSON
+ */
+router.post('/playlists/import', (req, res) => {
+  try {
+    const created = playlistService.importPlaylist(req.body);
+    res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    console.error('Erro ao importar playlist:', error);
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 

@@ -13,6 +13,7 @@ const musicService = require('../src/services/musicService');
 const downloadService = require('../src/services/downloadService');
 const spotifyService = require('../src/services/spotifyService');
 const metricsService = require('../src/services/metricsService');
+const playlistService = require('../src/services/playlistService');
 
 async function runTests() {
   console.log('====================================================');
@@ -255,6 +256,116 @@ async function runTests() {
     });
   });
 
+  // 16. Teste de CRUD e Gerenciamento de Playlists Locais
+  let testPlaylistId = null;
+  await test('16. Gerenciamento de Playlists Locais (Criação, Faixas, Reordenação e Exportação M3U)', async () => {
+    // 1. Criar playlist
+    const pl = playlistService.createPlaylist({
+      name: 'Minha Playlist de Teste Rock',
+      description: 'Playlist criada pelo teste automatizado',
+      gradient: 'linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%)'
+    });
+    assert(pl.id, 'Playlist deve ter ID');
+    assert.strictEqual(pl.name, 'Minha Playlist de Teste Rock');
+    testPlaylistId = pl.id;
+
+    // 2. Adicionar faixas
+    const updated1 = playlistService.addTrackToPlaylist(testPlaylistId, {
+      title: 'Bohemian Rhapsody',
+      artist: 'Queen',
+      album: 'A Night at the Opera',
+      duration: 354,
+      previewUrl: 'https://example.com/bohemian.mp3'
+    });
+    assert(updated1.tracks.length === 1, 'Deve conter 1 faixa');
+
+    const updated2 = playlistService.addTrackToPlaylist(testPlaylistId, {
+      title: 'Time',
+      artist: 'Pink Floyd',
+      album: 'The Dark Side of the Moon',
+      duration: 425,
+      previewUrl: 'https://example.com/time.mp3'
+    });
+    assert(updated2.tracks.length === 2, 'Deve conter 2 faixas');
+
+    // 3. Reordenar faixas
+    const reordered = playlistService.reorderPlaylistTracks(testPlaylistId, [1, 0]);
+    assert.strictEqual(reordered.tracks[0].title, 'Time', 'Primeira faixa após reordenação deve ser Time');
+    assert.strictEqual(reordered.tracks[1].title, 'Bohemian Rhapsody', 'Segunda faixa deve ser Bohemian Rhapsody');
+
+    // 4. Exportar como M3U
+    const m3uExport = playlistService.exportPlaylist(testPlaylistId, 'm3u');
+    assert(m3uExport.content.includes('#EXTM3U'), 'Conteúdo M3U deve conter cabeçalho #EXTM3U');
+    assert(m3uExport.content.includes('Pink Floyd'), 'Conteúdo M3U deve conter Pink Floyd');
+    assert(m3uExport.content.includes('Queen'), 'Conteúdo M3U deve conter Queen');
+
+    // 5. Exportar como JSON
+    const jsonExport = playlistService.exportPlaylist(testPlaylistId, 'json');
+    assert(jsonExport.content.includes('"name": "Minha Playlist de Teste Rock"'), 'JSON deve conter nome da playlist');
+  });
+
+  // 17. Teste de Importação de Playlists M3U e Limpeza
+  await test('17. Importação de Playlists M3U e Exclusão', async () => {
+    const rawM3u = `#EXTM3U
+#EXTINF:354,Queen - Bohemian Rhapsody
+https://example.com/queen.mp3
+#EXTINF:425,Pink Floyd - Time
+https://example.com/pinkfloyd.mp3`;
+
+    const imported = playlistService.importPlaylist({
+      name: 'Playlist Importada Teste',
+      content: rawM3u,
+      format: 'm3u'
+    });
+
+    assert(imported.id, 'Deve gerar ID na importação');
+    assert.strictEqual(imported.tracks.length, 2, 'Deve importar 2 faixas do M3U');
+    assert.strictEqual(imported.tracks[0].artist, 'Queen');
+
+    // Exclui playlists criadas no teste
+    playlistService.deletePlaylist(testPlaylistId);
+    playlistService.deletePlaylist(imported.id);
+
+    const check = playlistService.getPlaylistById(testPlaylistId);
+    assert.strictEqual(check, null, 'Playlist deve ser removida');
+  });
+
+  // 18. Teste de Atualização de Tags ID3 / Metadados de Músicas Salvas
+  await test('18. Editor de Tags ID3 e Metadados de Músicas Salvas', async () => {
+    const testFileName = 'Teste Banda - Musica Antiga.mp3';
+    const testFilePath = path.join(downloadService.MUSIC_FOLDER, testFileName);
+
+    // Cria arquivo simulado para teste de tags
+    fs.writeFileSync(testFilePath, Buffer.alloc(1024 * 1024 * 2)); // 2MB
+
+    try {
+      const updated = downloadService.updateTrackTags({
+        oldFileName: testFileName,
+        title: 'Musica Nova Remaster',
+        artist: 'Teste Banda',
+        album: 'Álbum Deluxe 2026',
+        year: '2026',
+        genre: 'Classic Rock'
+      });
+
+      assert(updated, 'Deve retornar objeto atualizado');
+      assert.strictEqual(updated.title, 'Musica Nova Remaster', 'Título deve ser atualizado');
+      assert.strictEqual(updated.genre, 'Classic Rock', 'Gênero deve ser atualizado');
+      assert.strictEqual(updated.releaseYear, '2026', 'Ano deve ser atualizado');
+      assert.strictEqual(updated.fileName, 'Teste Banda - Musica Nova Remaster.mp3', 'Nome do arquivo deve ser atualizado no disco');
+
+      // Limpa arquivo renomeado
+      const newPath = path.join(downloadService.MUSIC_FOLDER, updated.fileName);
+      if (fs.existsSync(newPath)) {
+        fs.unlinkSync(newPath);
+      }
+    } finally {
+      if (fs.existsSync(testFilePath)) {
+        fs.unlinkSync(testFilePath);
+      }
+    }
+  });
+
   console.log('\n====================================================');
   console.log(`📊  Resultados: ${passed} passaram, ${failed} falharam.`);
   console.log('====================================================\n');
@@ -265,3 +376,4 @@ async function runTests() {
 }
 
 runTests();
+

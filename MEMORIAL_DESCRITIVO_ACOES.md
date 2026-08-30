@@ -154,5 +154,37 @@ Comando de Execução: `node test/api.test.js`
    - Execução com 100% de aprovação em 16 testes ponta a ponta (`node test/api.test.js`).
 
 ---
+
+## 📅 Fase 16: Playlists Locais, Equalizador de 10 Bandas, Editor de Tags ID3 & Desktop Windows (30/08/2026)
+
+### 🎯 Objetivos Concluídos (Todas as 4 Frentes Solicitadas):
+1. **Gerenciador de Playlists Locais Personalizadas:**
+   - Criação, edição, exclusão e visualização detalhada de playlists (`src/services/playlistService.js`).
+   - Cards visuais com mosaico dinâmico de até 4 capas e gradientes vibrantes personalizáveis.
+   - Adição instantânea de músicas a partir da busca (Explorar) e da biblioteca (Músicas Salvas).
+   - Reprodução contínua sequencial e modo aleatório (*Shuffle*) com reordenação de faixas.
+   - Exportação e importação padrão `.m3u` / `.m3u8` e `.json`.
+
+2. **Equalizador Gráfico de Áudio de 10 Bandas & Visualizador em Tempo Real (Web Audio API):**
+   - Cadeia de áudio de alta fidelidade com 10 filtros Biquad: `32Hz`, `64Hz`, `125Hz`, `250Hz`, `500Hz`, `1kHz`, `2kHz`, `4kHz`, `8kHz` e `16kHz`.
+   - Controle de ganho Pré-Amplificador (Pre-Amp Gain) de -12 dB a +12 dB.
+   - Presets de fábrica para audiófilos: *Flat*, *Bass Boost*, *Rock*, *Heavy Metal*, *Pop*, *Jazz*, *Electronic*, *Classical* e *Vocal Boost*.
+   - Interruptor Bypass para alternar áudio original e equalizado sem estalos.
+   - Visualizador de espectro sonoro em tempo real renderizado em Canvas com gradiente neon pulsante.
+
+3. **Editor de Tags ID3 e Metadados de Músicas Salvas:**
+   - Modal com formulário de edição de Título, Artista, Álbum, Ano de Lançamento, Gênero e URL de Capa.
+   - Renomeação física automática e segura do arquivo `.mp3` no disco (`C:\Users\welli\Music`) com proteção contra colisões.
+   - Sincronização em tempo real do cache de metadados e referências em playlists existentes.
+
+4. **Empacotamento & Instalador Desktop Windows (`.exe`):**
+   - Script de compilação automatizada `build-desktop-app.bat` gerando a distribuição portátil em `dist-desktop/` com executável nativo `SoundVault-Music-PRO.exe`.
+   - Script `"build:desktop"` adicionado ao `package.json`.
+
+5. **Suíte de Testes Automatizados Expandida (19/19 Passaram):**
+   - Execução com 100% de aprovação em 19 testes automatizados de ponta a ponta (`npm test`).
+
+---
 *Memorial registrado e validado em 30/08/2026.*
+
 

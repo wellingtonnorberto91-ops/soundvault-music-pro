@@ -76,6 +76,11 @@
             <span>Músicas Salvas</span>
             <span class="download-badge" id="downloadCountBadge">0</span>
           </button>
+          <button class="nav-btn" id="navPlaylistsBtn">
+            <i data-lucide="list-music"></i>
+            <span>Playlists</span>
+            <span class="download-badge" id="playlistsCountBadge">0</span>
+          </button>
           <button class="nav-btn" id="navMetricsBtn">
             <i data-lucide="bar-chart-3"></i>
             <span>Perfil & Métricas</span>
@@ -443,6 +448,124 @@
         </div>
       </section>
 
+      <!-- View: Playlists Locais Personalizadas -->
+      <section id="playlistsSection" class="playlists-section hidden-section">
+        
+        <!-- Header da Seção de Playlists -->
+        <div class="playlists-header-card">
+          <div class="playlists-header-left">
+            <div class="folder-avatar playlist-avatar-gradient">
+              <i data-lucide="list-music"></i>
+            </div>
+            <div>
+              <span class="folder-tag">Gerenciador de Coleções & Mixes</span>
+              <h2 class="downloads-title">Minhas Playlists</h2>
+              <p class="downloads-path">Crie coleções personalizadas, reproduza em sequência ou aleatório e exporte em .m3u / .json</p>
+            </div>
+          </div>
+          <div class="playlists-header-actions">
+            <input type="file" id="playlistFileInput" accept=".m3u,.json" style="display: none;">
+            <button class="btn-import-playlist" id="btnImportPlaylistAction" title="Importar arquivo .m3u ou .json">
+              <i data-lucide="upload"></i>
+              <span>Importar Playlist</span>
+            </button>
+            <button class="btn-create-playlist" id="btnCreatePlaylistModal" title="Criar nova playlist personalizada">
+              <i data-lucide="plus"></i>
+              <span>Nova Playlist</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Grade de Playlists do Usuário -->
+        <div class="playlists-list-view" id="playlistsListView">
+          <div class="playlists-grid" id="playlistsGrid">
+            <!-- Renderizado dinamicamente via JS -->
+          </div>
+
+          <div class="empty-playlists" id="emptyPlaylistsState" style="display: none;">
+            <div class="empty-icon">
+              <i data-lucide="disc-3"></i>
+            </div>
+            <h3 class="empty-title">Nenhuma playlist criada ainda</h3>
+            <p class="empty-desc">Crie sua primeira playlist para organizar suas músicas favoritas em coleções sob medida.</p>
+            <button class="btn-primary-action" id="btnEmptyCreatePlaylist">
+              <i data-lucide="plus"></i>
+              <span>Criar Primeira Playlist</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Visão Detalhada da Playlist Selecionada -->
+        <div class="playlist-detail-view" id="playlistDetailView" style="display: none;">
+          <div class="playlist-detail-nav">
+            <button class="btn-back-playlists" id="btnBackToPlaylists">
+              <i data-lucide="arrow-left"></i>
+              <span>Voltar para Minhas Playlists</span>
+            </button>
+          </div>
+
+          <!-- Banner da Playlist Ativa -->
+          <div class="playlist-hero-card" id="playlistHeroCard">
+            <div class="playlist-hero-cover" id="playlistHeroCover">
+              <i data-lucide="music" id="playlistHeroIcon"></i>
+            </div>
+            <div class="playlist-hero-info">
+              <span class="playlist-badge" id="playlistHeroTypeBadge">PLAYLIST PERSONALIZADA</span>
+              <h2 class="playlist-hero-title" id="playlistHeroTitle">Nome da Playlist</h2>
+              <p class="playlist-hero-desc" id="playlistHeroDesc">Descrição da playlist...</p>
+              
+              <div class="playlist-hero-stats">
+                <span class="stat-item"><i data-lucide="music-2"></i> <strong id="playlistHeroTracksCount">0</strong> músicas</span>
+                <span class="stat-separator">•</span>
+                <span class="stat-item"><i data-lucide="clock"></i> <span id="playlistHeroDuration">0 min</span></span>
+              </div>
+
+              <!-- Ações da Playlist -->
+              <div class="playlist-hero-actions">
+                <button class="btn-playlist-play" id="btnPlayPlaylistAll" title="Tocar todas as músicas em sequência">
+                  <i data-lucide="play"></i>
+                  <span>Tocar Tudo</span>
+                </button>
+                <button class="btn-playlist-shuffle" id="btnShufflePlaylist" title="Tocar em ordem aleatória">
+                  <i data-lucide="shuffle"></i>
+                  <span>Modo Aleatório</span>
+                </button>
+                <div class="playlist-dropdown-menu">
+                  <button class="btn-playlist-more" id="btnExportPlaylistM3u" title="Exportar como arquivo .m3u">
+                    <i data-lucide="download"></i>
+                    <span>Exportar M3U</span>
+                  </button>
+                  <button class="btn-playlist-more" id="btnExportPlaylistJson" title="Exportar como JSON">
+                    <i data-lucide="file-json"></i>
+                    <span>Exportar JSON</span>
+                  </button>
+                  <button class="btn-playlist-more" id="btnEditPlaylistDetails" title="Editar nome e capa">
+                    <i data-lucide="edit-3"></i>
+                    <span>Editar</span>
+                  </button>
+                  <button class="btn-playlist-more btn-danger-action" id="btnDeletePlaylist" title="Excluir playlist">
+                    <i data-lucide="trash-2"></i>
+                    <span>Excluir</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lista de Faixas da Playlist -->
+          <div class="playlist-tracks-container">
+            <div class="playlist-tracks-header">
+              <h3 class="playlist-tracks-title"><i data-lucide="list"></i> Faixas da Playlist</h3>
+              <span class="playlist-tracks-subtitle" id="playlistTracksSubtitle">Arraste para reordenar ou remova faixas</span>
+            </div>
+            <div class="playlist-tracks-list" id="playlistTracksList">
+              <!-- Músicas da playlist renderizadas via JS -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
       <!-- View: Perfil do Usuário & Métricas de Qualidade Musical -->
       <section id="metricsSection" class="metrics-section hidden-section">
         
@@ -589,8 +712,13 @@
           </div>
         </div>
 
-        <!-- Controles de Volume e Download da Faixa Atual -->
+        <!-- Controles de Volume, Equalizador e Download da Faixa Atual -->
         <div class="player-actions-right">
+          <button class="btn-player-eq" id="btnOpenEqualizer" title="Abrir Equalizador Gráfico de 10 Bandas & Efeitos">
+            <i data-lucide="sliders-horizontal"></i>
+            <span class="desktop-only">Equalizador</span>
+          </button>
+
           <button class="btn-player-download" id="playerDownloadBtn" title="Baixar esta música para a pasta">
             <i data-lucide="download"></i>
             <span class="desktop-only">Baixar MP3</span>
@@ -652,6 +780,14 @@
                 <button class="btn-modal-explorer" id="modalOpenExplorerBtn" title="Abrir pasta no Windows Explorer">
                   <i data-lucide="folder-open"></i>
                   <span>Abrir no Explorer</span>
+                </button>
+                <button class="btn-modal-edit-tags" id="modalEditTagsBtn" title="Editar Título, Artista, Álbum, Ano e Capa">
+                  <i data-lucide="edit-3"></i>
+                  <span>Editar Tags</span>
+                </button>
+                <button class="btn-modal-add-playlist" id="modalAddToPlaylistBtn" title="Adicionar música a uma playlist">
+                  <i data-lucide="plus-circle"></i>
+                  <span>Add à Playlist</span>
                 </button>
                 <button class="btn-modal-copy-path" id="modalCopyPathBtn" title="Copiar caminho completo do arquivo">
                   <i data-lucide="copy"></i>
@@ -744,6 +880,324 @@
           </div>
 
         </div>
+      </div>
+    </div>
+
+    <!-- Modal Equalizador Gráfico de 10 Bandas & Efeitos de Áudio -->
+    <div class="modal-backdrop" id="equalizerModal" style="display: none;">
+      <div class="modal-card equalizer-modal-card">
+        
+        <!-- Cabeçalho do Equalizador -->
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="sliders-horizontal"></i>
+            <span>Equalizador Gráfico de 10 Bandas & Master Studio</span>
+          </div>
+          <div class="eq-header-actions">
+            <label class="eq-toggle-switch" title="Ativar / Desativar Equalizador (Bypass)">
+              <input type="checkbox" id="eqBypassToggle" checked>
+              <span class="eq-slider-round"></span>
+              <span class="eq-toggle-label" id="eqToggleStatus">EQ ATIVO</span>
+            </label>
+            <button class="btn-modal-close" id="btnCloseEqModal" title="Fechar">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Corpo do Equalizador -->
+        <div class="modal-body eq-modal-body">
+          
+          <!-- Visualizador de Espectro / Canvas -->
+          <div class="eq-visualizer-card">
+            <canvas id="eqVisualizerCanvas" class="eq-canvas" width="680" height="110"></canvas>
+            <div class="eq-visualizer-overlay">
+              <span class="eq-vis-label"><i data-lucide="activity"></i> Resposta de Frequência em Tempo Real</span>
+              <span class="eq-vis-mode" id="eqVisModeText">Espectro Sonoro HD</span>
+            </div>
+          </div>
+
+          <!-- Presets de Audiófilo -->
+          <div class="eq-presets-bar">
+            <span class="eq-presets-label"><i data-lucide="sparkles"></i> Presets:</span>
+            <div class="eq-preset-chips" id="eqPresetChips">
+              <button type="button" class="eq-preset-chip active" data-preset="flat">Flat (Neutro)</button>
+              <button type="button" class="eq-preset-chip" data-preset="bass_boost">Bass Boost (Graves)</button>
+              <button type="button" class="eq-preset-chip" data-preset="rock">Rock</button>
+              <button type="button" class="eq-preset-chip" data-preset="metal">Heavy Metal</button>
+              <button type="button" class="eq-preset-chip" data-preset="pop">Pop</button>
+              <button type="button" class="eq-preset-chip" data-preset="jazz">Jazz & Blues</button>
+              <button type="button" class="eq-preset-chip" data-preset="electronic">Eletrônica / Dance</button>
+              <button type="button" class="eq-preset-chip" data-preset="classical">Acústico / Clássica</button>
+              <button type="button" class="eq-preset-chip" data-preset="vocal">Vocal Booster</button>
+            </div>
+          </div>
+
+          <!-- Grade de Sliders do Equalizador (Pre-Amp + 10 Bandas) -->
+          <div class="eq-sliders-container">
+            
+            <!-- Pre-Amp / Master Gain -->
+            <div class="eq-band-column eq-preamp-column">
+              <span class="eq-db-value" id="preampDbValue">0.0 dB</span>
+              <div class="eq-vertical-slider-wrapper">
+                <input type="range" min="-6" max="6" step="0.5" value="0" class="eq-vertical-slider eq-preamp-slider" id="eqPreampSlider" orient="vertical">
+              </div>
+              <span class="eq-freq-label preamp-label">PRE-AMP</span>
+            </div>
+
+            <div class="eq-divider"></div>
+
+            <!-- 10 Bandas de Frequência -->
+            <div class="eq-bands-group" id="eqBandsGroup">
+              
+              <div class="eq-band-column" data-band-idx="0">
+                <span class="eq-db-value" id="bandVal0">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="0" orient="vertical">
+                </div>
+                <span class="eq-freq-label">32 Hz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="1">
+                <span class="eq-db-value" id="bandVal1">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="1" orient="vertical">
+                </div>
+                <span class="eq-freq-label">64 Hz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="2">
+                <span class="eq-db-value" id="bandVal2">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="2" orient="vertical">
+                </div>
+                <span class="eq-freq-label">125 Hz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="3">
+                <span class="eq-db-value" id="bandVal3">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="3" orient="vertical">
+                </div>
+                <span class="eq-freq-label">250 Hz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="4">
+                <span class="eq-db-value" id="bandVal4">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="4" orient="vertical">
+                </div>
+                <span class="eq-freq-label">500 Hz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="5">
+                <span class="eq-db-value" id="bandVal5">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="5" orient="vertical">
+                </div>
+                <span class="eq-freq-label">1 kHz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="6">
+                <span class="eq-db-value" id="bandVal6">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="6" orient="vertical">
+                </div>
+                <span class="eq-freq-label">2 kHz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="7">
+                <span class="eq-db-value" id="bandVal7">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="7" orient="vertical">
+                </div>
+                <span class="eq-freq-label">4 kHz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="8">
+                <span class="eq-db-value" id="bandVal8">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="8" orient="vertical">
+                </div>
+                <span class="eq-freq-label">8 kHz</span>
+              </div>
+
+              <div class="eq-band-column" data-band-idx="9">
+                <span class="eq-db-value" id="bandVal9">0 dB</span>
+                <div class="eq-vertical-slider-wrapper">
+                  <input type="range" min="-12" max="12" step="0.5" value="0" class="eq-vertical-slider" data-band="9" orient="vertical">
+                </div>
+                <span class="eq-freq-label">16 kHz</span>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- Rodapé do Equalizador -->
+          <div class="eq-modal-footer">
+            <button type="button" class="btn-eq-reset" id="btnResetEqFlat">
+              <i data-lucide="rotate-ccw"></i>
+              <span>Restaurar Flat (0 dB)</span>
+            </button>
+            <button type="button" class="btn-primary-action" id="btnApplyEqClose">
+              <i data-lucide="check"></i>
+              <span>Pronto</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Criação / Edição de Playlist -->
+    <div class="modal-backdrop" id="playlistModal" style="display: none;">
+      <div class="modal-card playlist-form-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="list-plus"></i>
+            <span id="playlistModalTitle">Nova Playlist</span>
+          </div>
+          <button class="btn-modal-close" id="btnClosePlaylistModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <form id="playlistForm" class="modal-body form-modal-body">
+          <input type="hidden" id="playlistFormId" value="">
+          
+          <div class="form-group">
+            <label class="form-label" for="playlistFormName">Nome da Playlist *</label>
+            <input type="text" id="playlistFormName" class="form-input" placeholder="Ex: Melhores do Rock, Treino, Relax..." required autocomplete="off">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="playlistFormDesc">Descrição (Opcional)</label>
+            <textarea id="playlistFormDesc" class="form-textarea" placeholder="Descreva sua coleção musical..." rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Estilo Visual & Gradiente da Capa</label>
+            <div class="gradient-picker" id="gradientPickerOptions">
+              <!-- Opções de gradiente renderizadas via JS -->
+            </div>
+          </div>
+
+          <div class="form-actions-row">
+            <button type="button" class="btn-form-cancel" id="btnCancelPlaylistForm">Cancelar</button>
+            <button type="submit" class="btn-primary-action" id="btnSavePlaylistSubmit">
+              <i data-lucide="check"></i>
+              <span id="btnSavePlaylistText">Salvar Playlist</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal de Adicionar Música à Playlist -->
+    <div class="modal-backdrop" id="addToPlaylistModal" style="display: none;">
+      <div class="modal-card add-to-playlist-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="plus-circle"></i>
+            <span>Adicionar Música à Playlist</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseAddToPlaylistModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="add-to-track-preview" id="addToTrackPreview">
+            <img src="" alt="Capa" class="add-preview-img" id="addToTrackCover">
+            <div class="add-preview-info">
+              <h4 class="add-preview-title" id="addToTrackTitle">Nome da Música</h4>
+              <p class="add-preview-artist" id="addToTrackArtist">Artista</p>
+            </div>
+          </div>
+
+          <h4 class="add-to-section-title">Escolha a Playlist de Destino:</h4>
+          <div class="add-to-playlists-list" id="addToPlaylistsList">
+            <!-- Renderizado dinamicamente via JS -->
+          </div>
+
+          <div class="add-to-new-playlist-box">
+            <button type="button" class="btn-quick-create-pl" id="btnQuickCreatePlFromAdd">
+              <i data-lucide="plus"></i>
+              <span>Criar Nova Playlist com Esta Música</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Edição de Tags ID3 / Metadados -->
+    <div class="modal-backdrop" id="editTagsModal" style="display: none;">
+      <div class="modal-card edit-tags-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="edit-3"></i>
+            <span>Editor de Tags ID3 & Metadados Locais</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseEditTagsModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <form id="editTagsForm" class="modal-body form-modal-body">
+          <input type="hidden" id="editTagsOriginalFileName" value="">
+          
+          <div class="edit-tags-hero-preview">
+            <img src="" alt="Capa" class="edit-tags-cover-preview" id="editTagsCoverPreview">
+            <div class="edit-tags-cover-input-group">
+              <label class="form-label" for="editTagsCoverUrl"><i data-lucide="image"></i> URL da Imagem da Capa</label>
+              <input type="url" id="editTagsCoverUrl" class="form-input" placeholder="https://..." autocomplete="off">
+              <span class="form-hint">Cole a URL de uma capa em alta resolução</span>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="editTagsTitle">Título da Música *</label>
+              <input type="text" id="editTagsTitle" class="form-input" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editTagsArtist">Nome do Artista *</label>
+              <input type="text" id="editTagsArtist" class="form-input" required autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="editTagsAlbum">Álbum</label>
+              <input type="text" id="editTagsAlbum" class="form-input" placeholder="Ex: Greatest Hits" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editTagsYear">Ano</label>
+              <input type="text" id="editTagsYear" class="form-input" placeholder="Ex: 2024" maxlength="4" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editTagsGenre">Gênero</label>
+              <input type="text" id="editTagsGenre" class="form-input" placeholder="Ex: Rock, Pop, Metal" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="edit-tags-notice">
+            <i data-lucide="shield-check"></i>
+            <span>Se o título ou artista forem alterados, o arquivo em <code>C:\Users\welli\Music</code> será renomeado com segurança e as playlists serão sincronizadas automaticamente.</span>
+          </div>
+
+          <div class="form-actions-row">
+            <button type="button" class="btn-form-cancel" id="btnCancelEditTags">Cancelar</button>
+            <button type="submit" class="btn-primary-action" id="btnSaveTagsSubmit">
+              <i data-lucide="save"></i>
+              <span>Salvar Metadados</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
