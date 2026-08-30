@@ -367,6 +367,63 @@
           </div>
         </div>
 
+        <!-- Barra de Busca & Filtros Inteligentes da Biblioteca Local -->
+        <div class="downloads-search-card">
+          <div class="downloads-search-main">
+            <div class="input-wrapper downloads-search-wrapper">
+              <i data-lucide="search" class="input-search-icon"></i>
+              <input 
+                type="text" 
+                id="downloadsSearchInput" 
+                class="search-input downloads-search-input" 
+                placeholder="Buscar nas músicas baixadas (título, artista, álbum)..." 
+                autocomplete="off"
+              >
+              <button type="button" class="btn-clear-input" id="clearDownloadsSearchBtn" title="Limpar busca" style="display: none;">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+
+            <div class="downloads-filter-controls">
+              <!-- Seletor de Ordenação -->
+              <div class="custom-select-wrapper">
+                <i data-lucide="arrow-down-up" class="select-icon"></i>
+                <select id="downloadsSortSelect" class="downloads-select" title="Ordenar lista de músicas">
+                  <option value="recent">Mais Recentes</option>
+                  <option value="oldest">Mais Antigas</option>
+                  <option value="title_asc">Nome (A-Z)</option>
+                  <option value="title_desc">Nome (Z-A)</option>
+                  <option value="artist_asc">Artista (A-Z)</option>
+                  <option value="size_desc">Maior Tamanho (MB)</option>
+                  <option value="size_asc">Menor Tamanho (MB)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chips de Filtro Rápido por Artista -->
+          <div class="downloads-artist-filter-bar" id="downloadsArtistFilterBar">
+            <span class="filter-label"><i data-lucide="users"></i> Artistas:</span>
+            <div class="artist-filter-chips" id="downloadsArtistChips">
+              <!-- Renderizado dinamicamente via JS -->
+            </div>
+          </div>
+
+          <!-- Barra de Resumo e Estatísticas da Busca -->
+          <div class="downloads-summary-bar">
+            <div class="summary-left">
+              <span class="summary-badge" id="downloadsCountSummary"><i data-lucide="music"></i> 0 músicas</span>
+              <span class="summary-badge" id="downloadsStorageSummary"><i data-lucide="hard-drive"></i> 0.0 MB</span>
+            </div>
+            <div class="summary-right">
+              <button class="btn-enrich-all" id="btnEnrichAllDownloads" title="Buscar informações completas e capas para todas as faixas">
+                <i data-lucide="sparkles"></i>
+                <span>Enriquecer Informações</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="downloads-list-wrapper">
           <div class="downloads-list" id="downloadsList">
             <!-- Músicas baixadas renderizadas via JS -->
@@ -376,8 +433,8 @@
             <div class="empty-icon">
               <i data-lucide="download-cloud"></i>
             </div>
-            <h3 class="empty-title">Nenhuma música completa salva ainda</h3>
-            <p class="empty-desc">Busque por artistas ou músicas na aba "Explorar" e clique em "Download Completo" para salvar em MP3.</p>
+            <h3 class="empty-title" id="emptyDownloadsTitle">Nenhuma música encontrada</h3>
+            <p class="empty-desc" id="emptyDownloadsDesc">Busque por artistas ou músicas na aba "Explorar" e clique em "Download Completo" para salvar em MP3.</p>
             <button class="btn-primary-action" id="goToDiscoverBtn">
               <i data-lucide="compass"></i>
               <span>Explorar Músicas</span>
@@ -552,6 +609,143 @@
       <!-- Tag de Áudio HTML5 invisível -->
       <audio id="audioElement" preload="metadata"></audio>
     </footer>
+
+    <!-- Modal de Informações da Música Baixada & Letras -->
+    <div class="modal-backdrop" id="trackInfoModal" style="display: none;">
+      <div class="modal-card track-info-modal-card">
+        
+        <!-- Cabeçalho do Modal com Botão Fechar -->
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="sparkles"></i>
+            <span>Informações Oficiais & Diagnóstico de Áudio</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseTrackModal" title="Fechar modal">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <!-- Corpo do Modal -->
+        <div class="modal-body" id="trackModalBody">
+          <div class="track-modal-hero">
+            <div class="track-modal-cover-wrapper">
+              <img src="" alt="Capa do Álbum" class="track-modal-cover" id="modalCoverImg">
+              <div class="track-modal-glow" id="modalCoverGlow"></div>
+            </div>
+            
+            <div class="track-modal-hero-info">
+              <div class="modal-badges-row">
+                <span class="modal-quality-badge" id="modalBitrateBadge"><i data-lucide="sparkles"></i> 320 kbps MP3</span>
+                <span class="modal-integrity-badge" id="modalIntegrityBadge"><i data-lucide="check-circle-2"></i> 100% Íntegra</span>
+                <span class="modal-source-badge" id="modalSourceBadge">Deezer / Oficial</span>
+              </div>
+              
+              <h2 class="track-modal-title" id="modalTrackTitle">Nome da Música</h2>
+              <h3 class="track-modal-artist" id="modalTrackArtist">Nome do Artista</h3>
+              <p class="track-modal-album" id="modalTrackAlbum">Álbum • Ano</p>
+              
+              <div class="track-modal-quick-actions">
+                <button class="btn-modal-play" id="modalPlayBtn">
+                  <i data-lucide="play"></i>
+                  <span>Ouvir Música</span>
+                </button>
+                <button class="btn-modal-explorer" id="modalOpenExplorerBtn" title="Abrir pasta no Windows Explorer">
+                  <i data-lucide="folder-open"></i>
+                  <span>Abrir no Explorer</span>
+                </button>
+                <button class="btn-modal-copy-path" id="modalCopyPathBtn" title="Copiar caminho completo do arquivo">
+                  <i data-lucide="copy"></i>
+                  <span>Copiar Caminho</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Abas do Modal: Metadados vs Letra da Música -->
+          <div class="modal-tabs">
+            <button class="modal-tab-btn active" id="modalTabDetailsBtn" data-tab="details">
+              <i data-lucide="info"></i>
+              <span>Ficha Técnica & Metadados</span>
+            </button>
+            <button class="modal-tab-btn" id="modalTabLyricsBtn" data-tab="lyrics">
+              <i data-lucide="file-text"></i>
+              <span>Letra da Música (Lyrics)</span>
+            </button>
+          </div>
+
+          <!-- Conteúdo da Aba: Ficha Técnica -->
+          <div class="modal-tab-content active" id="modalTabDetails">
+            <div class="tech-specs-grid">
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="disc"></i> Álbum Oficial</span>
+                <span class="spec-value" id="specAlbum">--</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="calendar"></i> Lançamento</span>
+                <span class="spec-value" id="specYear">--</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="layers"></i> Gênero Musical</span>
+                <span class="spec-value" id="specGenre">--</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="clock"></i> Duração Oficial</span>
+                <span class="spec-value" id="specDuration">--</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="hard-drive"></i> Tamanho do Arquivo</span>
+                <span class="spec-value" id="specFileSize">--</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="activity"></i> Taxa de Bits (Bitrate)</span>
+                <span class="spec-value" id="specBitrate">320 kbps (CBR)</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="radio"></i> Formato de Áudio</span>
+                <span class="spec-value" id="specFormat">MP3 / Stereo 44.1 kHz</span>
+              </div>
+              <div class="spec-card">
+                <span class="spec-label"><i data-lucide="calendar-check"></i> Data do Download</span>
+                <span class="spec-value" id="specDownloadDate">--</span>
+              </div>
+            </div>
+
+            <!-- Caminho do Arquivo -->
+            <div class="spec-path-box">
+              <div class="spec-path-header">
+                <span class="spec-path-label"><i data-lucide="file-code"></i> Localização no Computador:</span>
+              </div>
+              <code class="spec-path-text" id="specFullPath">C:\Users\welli\Music\...</code>
+            </div>
+          </div>
+
+          <!-- Conteúdo da Aba: Letra da Música -->
+          <div class="modal-tab-content" id="modalTabLyrics" style="display: none;">
+            <div class="lyrics-container">
+              <div class="lyrics-header">
+                <span class="lyrics-source-tag" id="lyricsSourceTag"><i data-lucide="sparkles"></i> Letra Verificada</span>
+                <button class="btn-copy-lyrics" id="btnCopyLyrics">
+                  <i data-lucide="copy"></i>
+                  <span>Copiar Letra</span>
+                </button>
+              </div>
+              <div class="lyrics-content-wrapper">
+                <div class="lyrics-loading" id="lyricsLoading">
+                  <div class="spinner"></div>
+                  <span>Buscando letra oficial da música...</span>
+                </div>
+                <pre class="lyrics-text" id="lyricsText" style="display: none;"></pre>
+                <div class="lyrics-empty" id="lyricsEmpty" style="display: none;">
+                  <i data-lucide="file-x"></i>
+                  <p>Letra não disponível para esta música.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
 
     <!-- Sistema de Notificações Toast -->
     <div class="toast-container" id="toastContainer"></div>

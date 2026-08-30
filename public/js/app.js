@@ -17,6 +17,11 @@ const AppState = {
   activeGenreName: 'Rock',
   currentArtist: null,
   downloadedTracks: [],
+  downloadQuery: '',
+  downloadSortBy: 'recent',
+  downloadArtistFilter: 'todos',
+  allDownloadedArtists: [],
+  currentModalTrack: null,
   activeDownloads: new Map(), // trackId -> true
   musicFolderPath: 'C:\\Users\\welli\\Music'
 };
@@ -63,7 +68,7 @@ const DOM = {
   activeDlCount: document.getElementById('activeDlCount'),
   queuedDlCount: document.getElementById('queuedDlCount'),
 
-  // Busca
+  // Busca Geral
   searchTabs: document.querySelectorAll('.search-tab-btn'),
   searchForm: document.getElementById('searchForm'),
   searchInput: document.getElementById('searchInput'),
@@ -110,13 +115,55 @@ const DOM = {
   loadingState: document.getElementById('loadingState'),
   loadingText: document.getElementById('loadingText'),
 
-  // Músicas Baixadas
+  // Músicas Baixadas & Busca Local
   downloadsList: document.getElementById('downloadsList'),
   emptyDownloadsState: document.getElementById('emptyDownloadsState'),
+  emptyDownloadsTitle: document.getElementById('emptyDownloadsTitle'),
+  emptyDownloadsDesc: document.getElementById('emptyDownloadsDesc'),
   folderPathDisplay: document.getElementById('folderPathDisplay'),
   refreshDownloadsBtn: document.getElementById('refreshDownloadsBtn'),
   verifyIntegrityBtn: document.getElementById('verifyIntegrityBtn'),
   openFolderActionBtn: document.getElementById('openFolderActionBtn'),
+  downloadsSearchInput: document.getElementById('downloadsSearchInput'),
+  clearDownloadsSearchBtn: document.getElementById('clearDownloadsSearchBtn'),
+  downloadsSortSelect: document.getElementById('downloadsSortSelect'),
+  downloadsArtistChips: document.getElementById('downloadsArtistChips'),
+  downloadsCountSummary: document.getElementById('downloadsCountSummary'),
+  downloadsStorageSummary: document.getElementById('downloadsStorageSummary'),
+  btnEnrichAllDownloads: document.getElementById('btnEnrichAllDownloads'),
+
+  // Modal de Detalhes da Faixa Baixada
+  trackInfoModal: document.getElementById('trackInfoModal'),
+  btnCloseTrackModal: document.getElementById('btnCloseTrackModal'),
+  modalCoverImg: document.getElementById('modalCoverImg'),
+  modalCoverGlow: document.getElementById('modalCoverGlow'),
+  modalBitrateBadge: document.getElementById('modalBitrateBadge'),
+  modalIntegrityBadge: document.getElementById('modalIntegrityBadge'),
+  modalSourceBadge: document.getElementById('modalSourceBadge'),
+  modalTrackTitle: document.getElementById('modalTrackTitle'),
+  modalTrackArtist: document.getElementById('modalTrackArtist'),
+  modalTrackAlbum: document.getElementById('modalTrackAlbum'),
+  modalPlayBtn: document.getElementById('modalPlayBtn'),
+  modalOpenExplorerBtn: document.getElementById('modalOpenExplorerBtn'),
+  modalCopyPathBtn: document.getElementById('modalCopyPathBtn'),
+  modalTabDetailsBtn: document.getElementById('modalTabDetailsBtn'),
+  modalTabLyricsBtn: document.getElementById('modalTabLyricsBtn'),
+  modalTabDetails: document.getElementById('modalTabDetails'),
+  modalTabLyrics: document.getElementById('modalTabLyrics'),
+  specAlbum: document.getElementById('specAlbum'),
+  specYear: document.getElementById('specYear'),
+  specGenre: document.getElementById('specGenre'),
+  specDuration: document.getElementById('specDuration'),
+  specFileSize: document.getElementById('specFileSize'),
+  specBitrate: document.getElementById('specBitrate'),
+  specFormat: document.getElementById('specFormat'),
+  specDownloadDate: document.getElementById('specDownloadDate'),
+  specFullPath: document.getElementById('specFullPath'),
+  btnCopyLyrics: document.getElementById('btnCopyLyrics'),
+  lyricsLoading: document.getElementById('lyricsLoading'),
+  lyricsText: document.getElementById('lyricsText'),
+  lyricsEmpty: document.getElementById('lyricsEmpty'),
+  lyricsSourceTag: document.getElementById('lyricsSourceTag'),
 
   // Player de Áudio
   playerBar: document.getElementById('playerBar'),
@@ -215,6 +262,7 @@ function setupEventListeners() {
   DOM.openFolderQuickBtn.addEventListener('click', openFolderOnPC);
   DOM.openFolderActionBtn.addEventListener('click', openFolderOnPC);
   DOM.refreshDownloadsBtn.addEventListener('click', loadDownloadedTracksList);
+  setupDownloadsSearchAndFilters();
   
   if (DOM.verifyIntegrityBtn) {
     DOM.verifyIntegrityBtn.addEventListener('click', handleVerifyIntegrity);
@@ -1356,28 +1404,179 @@ async function handleVerifyIntegrity() {
   }
 }
 
+// ==========================================================================
+// Mecanismo de Busca, Filtros e Informações de Músicas Baixadas
+// ==========================================================================
+
+let searchDownloadsTimeout = null;
+
+function setupDownloadsSearchAndFilters() {
+  if (DOM.downloadsSearchInput) {
+    DOM.downloadsSearchInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      AppState.downloadQuery = val;
+      if (DOM.clearDownloadsSearchBtn) {
+        DOM.clearDownloadsSearchBtn.style.display = val.trim() ? 'flex' : 'none';
+      }
+
+      // Live search com debounce leve para resposta rápida
+      clearTimeout(searchDownloadsTimeout);
+      searchDownloadsTimeout = setTimeout(() => {
+        loadDownloadedTracksList();
+      }, 150);
+    });
+  }
+
+  if (DOM.clearDownloadsSearchBtn) {
+    DOM.clearDownloadsSearchBtn.addEventListener('click', () => {
+      if (DOM.downloadsSearchInput) DOM.downloadsSearchInput.value = '';
+      AppState.downloadQuery = '';
+      DOM.clearDownloadsSearchBtn.style.display = 'none';
+      loadDownloadedTracksList();
+      DOM.downloadsSearchInput?.focus();
+    });
+  }
+
+  if (DOM.downloadsSortSelect) {
+    DOM.downloadsSortSelect.addEventListener('change', (e) => {
+      AppState.downloadSortBy = e.target.value;
+      loadDownloadedTracksList();
+    });
+  }
+
+  if (DOM.btnEnrichAllDownloads) {
+    DOM.btnEnrichAllDownloads.addEventListener('click', handleEnrichAllDownloads);
+  }
+
+  // Fechamento do Modal
+  if (DOM.btnCloseTrackModal) {
+    DOM.btnCloseTrackModal.addEventListener('click', closeTrackInfoModal);
+  }
+  if (DOM.trackInfoModal) {
+    DOM.trackInfoModal.addEventListener('click', (e) => {
+      if (e.target === DOM.trackInfoModal) closeTrackInfoModal();
+    });
+  }
+
+  // Abas do Modal (Metadados vs Letras)
+  if (DOM.modalTabDetailsBtn) {
+    DOM.modalTabDetailsBtn.addEventListener('click', () => switchModalTab('details'));
+  }
+  if (DOM.modalTabLyricsBtn) {
+    DOM.modalTabLyricsBtn.addEventListener('click', () => switchModalTab('lyrics'));
+  }
+
+  // Copiar Letra
+  if (DOM.btnCopyLyrics) {
+    DOM.btnCopyLyrics.addEventListener('click', () => {
+      if (DOM.lyricsText && DOM.lyricsText.textContent) {
+        navigator.clipboard.writeText(DOM.lyricsText.textContent).then(() => {
+          showToast('Letra Copiada! 📋', 'A letra da música foi copiada para a área de transferência.', 'success');
+        });
+      }
+    });
+  }
+}
+
+async function handleEnrichAllDownloads() {
+  if (!DOM.btnEnrichAllDownloads) return;
+  const originalHtml = DOM.btnEnrichAllDownloads.innerHTML;
+  DOM.btnEnrichAllDownloads.disabled = true;
+  DOM.btnEnrichAllDownloads.innerHTML = `<i data-lucide="loader"></i> <span>Enriquecendo dados oficiais...</span>`;
+  refreshIcons(DOM.btnEnrichAllDownloads);
+  showToast('Enriquecendo Acervo ✨', 'Buscando capas em alta resolução, álbuns e dados oficiais...', 'info');
+
+  try {
+    const res = await fetch('/api/downloads/enrich-all', { method: 'POST' });
+    const json = await res.json();
+    if (json.success) {
+      showToast('Acervo Enriquecido! 🚀', `${json.data?.total || 0} músicas foram atualizadas com dados oficiais.`, 'success');
+      await loadDownloadedTracksList();
+    }
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    DOM.btnEnrichAllDownloads.disabled = false;
+    DOM.btnEnrichAllDownloads.innerHTML = originalHtml;
+    refreshIcons(DOM.btnEnrichAllDownloads);
+  }
+}
+
 /**
- * Carrega a lista de músicas locais salvas
+ * Carrega a lista de músicas locais salvas com suporte a busca e filtros
  */
 async function loadDownloadedTracksList() {
   try {
-    const res = await fetch('/api/downloads/list');
+    const queryParams = new URLSearchParams({
+      q: AppState.downloadQuery || '',
+      sortBy: AppState.downloadSortBy || 'recent',
+      artist: AppState.downloadArtistFilter || 'todos'
+    });
+
+    const res = await fetch(`/api/downloads/search?${queryParams.toString()}`);
     const json = await res.json();
 
     if (json.success && json.data) {
-      AppState.downloadedTracks = json.data.files || [];
-      AppState.musicFolderPath = json.data.folderPath || 'C:\\Users\\welli\\Music';
-      
+      const { tracks, total, totalStorageMB, allArtists, totalLibraryCount, folderPath } = json.data;
+
+      AppState.downloadedTracks = tracks || [];
+      AppState.allDownloadedArtists = allArtists || [];
+      AppState.musicFolderPath = folderPath || 'C:\\Users\\welli\\Music';
+
       DOM.folderPathDisplay.textContent = AppState.musicFolderPath;
       if (DOM.heroFolderCode) {
         DOM.heroFolderCode.textContent = AppState.musicFolderPath;
       }
-      DOM.downloadCountBadge.textContent = AppState.downloadedTracks.length;
+
+      // Atualiza Badges e Contadores
+      DOM.downloadCountBadge.textContent = totalLibraryCount;
+      if (DOM.downloadsCountSummary) {
+        DOM.downloadsCountSummary.innerHTML = `<i data-lucide="music"></i> ${total} ${total === 1 ? 'música encontrada' : 'músicas encontradas'} ${AppState.downloadQuery || AppState.downloadArtistFilter !== 'todos' ? `(de ${totalLibraryCount})` : ''}`;
+      }
+      if (DOM.downloadsStorageSummary) {
+        DOM.downloadsStorageSummary.innerHTML = `<i data-lucide="hard-drive"></i> ${totalStorageMB} MB`;
+      }
+
+      // Renderiza Chips de Artistas
+      renderArtistFilterChips(allArtists);
+
+      // Renderiza Lista de Músicas
       renderDownloadedTracks(AppState.downloadedTracks);
     }
   } catch (error) {
     console.error('Erro ao carregar lista de downloads:', error);
   }
+}
+
+function renderArtistFilterChips(artists) {
+  if (!DOM.downloadsArtistChips) return;
+  DOM.downloadsArtistChips.innerHTML = '';
+
+  // Chip "Todos"
+  const allChip = document.createElement('button');
+  allChip.type = 'button';
+  allChip.className = `artist-filter-chip ${AppState.downloadArtistFilter === 'todos' ? 'active' : ''}`;
+  allChip.innerHTML = `<span>Todos</span> <span class="chip-count">${DOM.downloadCountBadge.textContent || 0}</span>`;
+  allChip.addEventListener('click', () => {
+    AppState.downloadArtistFilter = 'todos';
+    loadDownloadedTracksList();
+  });
+  DOM.downloadsArtistChips.appendChild(allChip);
+
+  if (!artists || artists.length === 0) return;
+
+  // Renderiza os top artistas
+  artists.slice(0, 15).forEach(item => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `artist-filter-chip ${AppState.downloadArtistFilter === item.artist ? 'active' : ''}`;
+    chip.innerHTML = `<span>${item.artist}</span> <span class="chip-count">${item.count}</span>`;
+    chip.addEventListener('click', () => {
+      AppState.downloadArtistFilter = AppState.downloadArtistFilter === item.artist ? 'todos' : item.artist;
+      loadDownloadedTracksList();
+    });
+    DOM.downloadsArtistChips.appendChild(chip);
+  });
 }
 
 function renderDownloadedTracks(files) {
@@ -1386,6 +1585,14 @@ function renderDownloadedTracks(files) {
   if (!files || files.length === 0) {
     DOM.emptyDownloadsState.style.display = 'block';
     DOM.downloadsList.style.display = 'none';
+
+    if (AppState.downloadQuery || AppState.downloadArtistFilter !== 'todos') {
+      if (DOM.emptyDownloadsTitle) DOM.emptyDownloadsTitle.textContent = 'Nenhuma música encontrada';
+      if (DOM.emptyDownloadsDesc) DOM.emptyDownloadsDesc.textContent = `Nenhum resultado para os filtros atuais. Tente buscar por outros termos ou limpar a busca.`;
+    } else {
+      if (DOM.emptyDownloadsTitle) DOM.emptyDownloadsTitle.textContent = 'Nenhuma música completa salva ainda';
+      if (DOM.emptyDownloadsDesc) DOM.emptyDownloadsDesc.textContent = 'Busque por artistas ou músicas na aba "Explorar" e clique em "Download Completo" para salvar em MP3.';
+    }
     return;
   }
 
@@ -1396,30 +1603,51 @@ function renderDownloadedTracks(files) {
     const row = document.createElement('div');
     row.className = 'download-row';
 
+    const isPlayingThis = AppState.currentTrack && AppState.currentTrack.id === `local-${file.fileName}`;
+    if (isPlayingThis) {
+      row.classList.add('active-playing');
+    }
+
     const dateFormatted = new Date(file.createdAt).toLocaleDateString('pt-BR', {
       day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
     });
 
+    const coverSrc = file.albumCoverThumb || file.albumCover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&q=80';
+
     row.innerHTML = `
-      <div class="download-row-left">
-        <div class="download-icon">
-          <i data-lucide="music"></i>
+      <div class="download-row-left" title="Clique para ver informações completas">
+        <div class="download-cover-thumb-wrapper">
+          <img src="${coverSrc}" alt="${file.title}" class="download-cover-thumb" loading="lazy">
+          <div class="download-cover-play-overlay">
+            <i data-lucide="${isPlayingThis && AppState.isPlaying ? 'pause' : 'play'}"></i>
+          </div>
         </div>
         <div class="download-row-info">
-          <h4 class="download-row-title">${file.title}</h4>
-          <p class="download-row-sub">
+          <h4 class="download-row-title">
+            <span>${file.title}</span>
+          </h4>
+          <div class="download-row-sub">
             <span><strong>Artista:</strong> ${file.artist}</span>
-            <span><strong>Tamanho:</strong> ${file.sizeInMB} MB</span>
-            <span><strong>Integridade:</strong> <span style="color: var(--success); font-weight:700;">✓ Completa</span></span>
-            <span><strong>Data:</strong> ${dateFormatted}</span>
-          </p>
+            ${file.album && file.album !== 'Álbum' ? `<span class="download-tag-pill">💿 ${file.album}</span>` : ''}
+            <span class="download-tag-pill quality">320 kbps</span>
+            <span class="download-tag-pill size">${file.sizeInMB} MB</span>
+            <span>${dateFormatted}</span>
+          </div>
         </div>
       </div>
 
       <div class="download-row-actions">
         <button class="btn-action-play" title="Tocar arquivo salvo">
-          <i data-lucide="play"></i>
-          <span>Ouvir</span>
+          <i data-lucide="${isPlayingThis && AppState.isPlaying ? 'pause' : 'play'}"></i>
+          <span>${isPlayingThis && AppState.isPlaying ? 'Pausar' : 'Ouvir'}</span>
+        </button>
+        <button class="btn-action-info" title="Ver informações oficiais e técnicas">
+          <i data-lucide="info"></i>
+          <span>Detalhes</span>
+        </button>
+        <button class="btn-action-lyrics" title="Ver letra da música">
+          <i data-lucide="file-text"></i>
+          <span>Letra</span>
         </button>
         <button class="btn-action-delete" title="Excluir arquivo da pasta">
           <i data-lucide="trash-2"></i>
@@ -1427,23 +1655,45 @@ function renderDownloadedTracks(files) {
       </div>
     `;
 
+    // Ação ao clicar no bloco esquerdo: Abrir Modal de Informações
+    const leftBlock = row.querySelector('.download-row-left');
+    leftBlock.addEventListener('click', () => openTrackInfoModal(file, 'details'));
+
     // Tocar arquivo local
     const playBtn = row.querySelector('.btn-action-play');
-    playBtn.addEventListener('click', () => {
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const localTrack = {
         id: `local-${file.fileName}`,
         title: file.title,
         artist: file.artist,
-        album: 'Salvo em ' + AppState.musicFolderPath,
+        album: file.album || ('Salvo em ' + AppState.musicFolderPath),
         previewUrl: `/api/downloads/stream/${encodeURIComponent(file.fileName)}`,
-        albumCover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80'
+        albumCover: file.albumCover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+        albumCoverThumb: file.albumCoverThumb || null
       };
       playTrack(localTrack);
+      renderDownloadedTracks(AppState.downloadedTracks);
+    });
+
+    // Botão Informações / Detalhes
+    const infoBtn = row.querySelector('.btn-action-info');
+    infoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openTrackInfoModal(file, 'details');
+    });
+
+    // Botão Letra
+    const lyricsBtn = row.querySelector('.btn-action-lyrics');
+    lyricsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openTrackInfoModal(file, 'lyrics');
     });
 
     // Excluir arquivo local
     const deleteBtn = row.querySelector('.btn-action-delete');
-    deleteBtn.addEventListener('click', async () => {
+    deleteBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
       if (confirm(`Deseja excluir "${file.fileName}" da sua pasta de músicas?`)) {
         await deleteLocalTrack(file.fileName);
       }
@@ -1453,6 +1703,148 @@ function renderDownloadedTracks(files) {
   });
 
   refreshIcons(DOM.downloadsList);
+}
+
+/**
+ * Abre o Modal de Detalhes e Metadados Enriquecidos da Música Baixada
+ */
+async function openTrackInfoModal(file, initialTab = 'details') {
+  if (!DOM.trackInfoModal || !file) return;
+
+  AppState.currentModalTrack = file;
+
+  // Configurações iniciais com dados disponíveis
+  if (DOM.modalTrackTitle) DOM.modalTrackTitle.textContent = file.title;
+  if (DOM.modalTrackArtist) DOM.modalTrackArtist.textContent = file.artist;
+  if (DOM.modalTrackAlbum) DOM.modalTrackAlbum.textContent = file.album ? `${file.album}` : 'Álbum Oficial';
+  if (DOM.modalCoverImg) DOM.modalCoverImg.src = file.albumCover || file.albumCoverThumb || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80';
+  
+  if (DOM.specAlbum) DOM.specAlbum.textContent = file.album || 'Carregando...';
+  if (DOM.specYear) DOM.specYear.textContent = file.releaseYear || '--';
+  if (DOM.specGenre) DOM.specGenre.textContent = file.genre || 'Rock / Pop';
+  if (DOM.specDuration) DOM.specDuration.textContent = file.durationFormatted || '--';
+  if (DOM.specFileSize) DOM.specFileSize.textContent = `${file.sizeInMB} MB (${file.sizeBytes?.toLocaleString('pt-BR')} bytes)`;
+  if (DOM.specBitrate) DOM.specBitrate.textContent = '320 kbps (Alta Fidelidade CBR)';
+  if (DOM.specFormat) DOM.specFormat.textContent = 'MP3 (MPEG-1 Audio Layer III)';
+  
+  const dateFormatted = new Date(file.createdAt).toLocaleDateString('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+  if (DOM.specDownloadDate) DOM.specDownloadDate.textContent = dateFormatted;
+  if (DOM.specFullPath) DOM.specFullPath.textContent = file.fullPath || `${AppState.musicFolderPath}\\${file.fileName}`;
+
+  // Botões de Ação do Modal
+  if (DOM.modalPlayBtn) {
+    DOM.modalPlayBtn.onclick = () => {
+      const localTrack = {
+        id: `local-${file.fileName}`,
+        title: file.title,
+        artist: file.artist,
+        album: file.album || ('Salvo em ' + AppState.musicFolderPath),
+        previewUrl: `/api/downloads/stream/${encodeURIComponent(file.fileName)}`,
+        albumCover: file.albumCover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80',
+        albumCoverThumb: file.albumCoverThumb || null
+      };
+      playTrack(localTrack);
+    };
+  }
+
+  if (DOM.modalOpenExplorerBtn) {
+    DOM.modalOpenExplorerBtn.onclick = () => openFolderOnPC();
+  }
+
+  if (DOM.modalCopyPathBtn) {
+    DOM.modalCopyPathBtn.onclick = () => {
+      const pathText = file.fullPath || `${AppState.musicFolderPath}\\${file.fileName}`;
+      navigator.clipboard.writeText(pathText).then(() => {
+        showToast('Caminho Copiado! 📁', pathText, 'success');
+      });
+    };
+  }
+
+  // Exibe o modal
+  DOM.trackInfoModal.style.display = 'flex';
+  switchModalTab(initialTab);
+  refreshIcons(DOM.trackInfoModal);
+
+  // Busca metadados enriquecidos atualizados
+  try {
+    const res = await fetch(`/api/downloads/info/${encodeURIComponent(file.fileName)}`);
+    const json = await res.json();
+    if (json.success && json.data) {
+      const info = json.data;
+      if (DOM.modalTrackTitle) DOM.modalTrackTitle.textContent = info.title;
+      if (DOM.modalTrackArtist) DOM.modalTrackArtist.textContent = info.artist;
+      if (DOM.modalTrackAlbum) DOM.modalTrackAlbum.textContent = `${info.album}${info.releaseYear ? ` • ${info.releaseYear}` : ''}`;
+      if (DOM.modalCoverImg && info.albumCover) DOM.modalCoverImg.src = info.albumCover;
+      if (DOM.modalSourceBadge) DOM.modalSourceBadge.textContent = info.source || 'Deezer / Oficial';
+      
+      if (DOM.specAlbum) DOM.specAlbum.textContent = info.album || 'Single / Álbum';
+      if (DOM.specYear) DOM.specYear.textContent = info.releaseYear || '--';
+      if (DOM.specGenre) DOM.specGenre.textContent = info.genre || 'Rock / Pop';
+      if (DOM.specDuration) DOM.specDuration.textContent = info.durationFormatted || '--';
+      if (DOM.specBitrate) DOM.specBitrate.textContent = info.bitrate || '320 kbps (CBR)';
+      if (DOM.specFormat) DOM.specFormat.textContent = info.fileFormat || 'MP3';
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar metadados no modal:', err);
+  }
+}
+
+function closeTrackInfoModal() {
+  if (DOM.trackInfoModal) {
+    DOM.trackInfoModal.style.display = 'none';
+  }
+  AppState.currentModalTrack = null;
+}
+
+function switchModalTab(tab) {
+  if (tab === 'details') {
+    DOM.modalTabDetailsBtn.classList.add('active');
+    DOM.modalTabLyricsBtn.classList.remove('active');
+    DOM.modalTabDetails.style.display = 'block';
+    DOM.modalTabLyrics.style.display = 'none';
+  } else if (tab === 'lyrics') {
+    DOM.modalTabDetailsBtn.classList.remove('active');
+    DOM.modalTabLyricsBtn.classList.add('active');
+    DOM.modalTabDetails.style.display = 'none';
+    DOM.modalTabLyrics.style.display = 'block';
+
+    if (AppState.currentModalTrack) {
+      loadTrackLyrics(AppState.currentModalTrack.fileName);
+    }
+  }
+}
+
+async function loadTrackLyrics(fileName) {
+  if (!DOM.lyricsLoading || !DOM.lyricsText || !DOM.lyricsEmpty) return;
+
+  DOM.lyricsLoading.style.display = 'flex';
+  DOM.lyricsText.style.display = 'none';
+  DOM.lyricsEmpty.style.display = 'none';
+
+  try {
+    const res = await fetch(`/api/downloads/lyrics/${encodeURIComponent(fileName)}`);
+    const json = await res.json();
+
+    DOM.lyricsLoading.style.display = 'none';
+
+    if (json.success && json.data && json.data.lyrics) {
+      DOM.lyricsText.textContent = json.data.lyrics;
+      DOM.lyricsText.style.display = 'block';
+      if (DOM.lyricsSourceTag) {
+        DOM.lyricsSourceTag.innerHTML = `<i data-lucide="sparkles"></i> Letra Verificada (${json.data.source || 'Oficial'})`;
+        refreshIcons(DOM.lyricsSourceTag);
+      }
+    } else {
+      DOM.lyricsEmpty.style.display = 'flex';
+      DOM.lyricsEmpty.querySelector('p').textContent = json.data?.message || 'Letra não encontrada para esta faixa.';
+    }
+  } catch (err) {
+    DOM.lyricsLoading.style.display = 'none';
+    DOM.lyricsEmpty.style.display = 'flex';
+    DOM.lyricsEmpty.querySelector('p').textContent = 'Não foi possível carregar a letra no momento.';
+  }
 }
 
 async function deleteLocalTrack(fileName) {

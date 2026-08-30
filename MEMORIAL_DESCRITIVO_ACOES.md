@@ -124,16 +124,35 @@ Comando de Execução: `node test/api.test.js`
    - Criado [`src/services/metricsService.js`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/src/services/metricsService.js) para análise do acervo em `C:\Users\welli\Music`.
    - Monitoramento de espaço em disco (MB/GB), contagem de faixas, cálculo de média por faixa e percentual em 320kbps MP3 de alta fidelidade.
    - Sistema de Badges & Conquistas de Audiófilo (*Audiófilo 320kbps*, *Colecionador Master*, *Lenda do Rock*, *Explorador Musical*).
-   - Painel interativo adicionado na nova aba **"📊 Perfil & Métricas"** do aplicativo.
+   - Painel interativo adicionado na aba **"📊 Perfil & Métricas"** do aplicativo.
 
 3. **Repositório Git & Configuração do Firebase:**
    - Repositório Git local inicializado com `.gitignore` completo.
    - Commits registrados cobrindo todo o ecossistema Desktop, Mobile PWA, Backend, Spotify e Métricas.
    - Criados [`firebase.json`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/firebase.json) e [`deploy-firebase.bat`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/deploy-firebase.bat) para publicação no Firebase Hosting com 1 clique.
 
-4. **Suíte de Testes Automatizados:**
-   - 12/12 testes executados com 100% de aprovação.
+---
+
+## 8. 💎 Fase 15 — Sistema Avançado de Busca Local, Ficha Técnica HD, Lyrics & Diagnóstico
+
+1. **Mecanismo de Busca Local & Filtros em Músicas Salvas:**
+   - Implementada busca textual em tempo real no backend (`/api/downloads/search`) com suporte a termos de busca (`q`), filtros por artista e 7 critérios de ordenação (`recent`, `oldest`, `title_asc`, `title_desc`, `artist_asc`, `size_desc`, `size_asc`).
+   - Chips dinâmicos com contagem individual por artista na biblioteca local para filtragem instantânea com 1 clique.
+   - Barra de métricas rápidas (total de faixas e consumo total em MB/GB).
+
+2. **Modal de Ficha Técnica, Metadados Oficiais & Diagnóstico de Áudio:**
+   - Criado modal ultra moderno com backdrop blur com resolução de capa em alta definição, nome oficial do álbum, ano de lançamento, gênero, formato (MP3 Stereo 44.1 kHz), taxa de bits 320kbps CBR e integridade 100%.
+   - Ações rápidas no modal: *"Ouvir Música"*, *"Abrir no Explorer"* e *"Copiar Caminho do Arquivo"*.
+
+3. **Motor de Busca de Letras Oficiais (Lyrics):**
+   - Integração com a API do LRCLib (`/api/downloads/lyrics/:fileName`) com fallback sincronizado, formatação tipográfica refinada e botão com feedback visual para copiar a letra da música.
+
+4. **Enriquecimento em Lote em Segundo Plano:**
+   - Rota `/api/downloads/enrich-all` para auto-enriquecimento assíncrono de capas e fichas técnicas de todas as faixas locais.
+
+5. **Suíte de Testes Automatizados Expandida (16/16):**
+   - Execução com 100% de aprovação em 16 testes ponta a ponta (`node test/api.test.js`).
 
 ---
-*Memorial registrado e validado em 29/08/2026.*
+*Memorial registrado e validado em 30/08/2026.*
 

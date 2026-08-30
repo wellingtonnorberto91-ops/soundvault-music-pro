@@ -387,6 +387,76 @@ router.post('/downloads/verify', (req, res) => {
 });
 
 /**
+ * GET /api/downloads/search
+ * Busca e filtra músicas salvas na biblioteca local
+ * Query params: q (termo de busca), sortBy (critério de ordenação), artist (filtro por artista)
+ */
+router.get('/downloads/search', (req, res) => {
+  try {
+    const { q, sortBy, artist } = req.query;
+    const searchResult = downloadService.searchDownloadedTracks({
+      query: q || '',
+      sortBy: sortBy || 'recent',
+      artistFilter: artist || null
+    });
+    res.json({ success: true, data: searchResult });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/search:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/downloads/info/:fileName (ou query param ?fileName=...)
+ * Retorna todos os metadados enriquecidos (capa HD, álbum, ano, artista, dados técnicos)
+ */
+router.get('/downloads/info/:fileName?', async (req, res) => {
+  try {
+    const fileName = req.params.fileName || req.query.fileName || req.query.file;
+    if (!fileName) {
+      return res.status(400).json({ success: false, error: 'O parâmetro "fileName" é obrigatório.' });
+    }
+    const info = await downloadService.getTrackEnrichedInfo(decodeURIComponent(fileName));
+    res.json({ success: true, data: info });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/info:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/downloads/lyrics/:fileName (ou query param ?fileName=...)
+ * Retorna a letra completa da música salva
+ */
+router.get('/downloads/lyrics/:fileName?', async (req, res) => {
+  try {
+    const fileName = req.params.fileName || req.query.fileName || req.query.file;
+    if (!fileName) {
+      return res.status(400).json({ success: false, error: 'O parâmetro "fileName" é obrigatório.' });
+    }
+    const lyricsData = await downloadService.getTrackLyrics(decodeURIComponent(fileName));
+    res.json({ success: true, data: lyricsData });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/lyrics:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/downloads/enrich-all
+ * Dispara enriquecimento em lote das faixas locais em segundo plano
+ */
+router.post('/downloads/enrich-all', async (req, res) => {
+  try {
+    const result = await downloadService.enrichAllDownloadedTracks();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/enrich-all:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
  * GET /api/downloads/list
  * Lista todas as músicas salvas na pasta de Músicas
  */
