@@ -1125,14 +1125,6 @@ async function fetchUnifiedSearch(query) {
     refreshIcons();
   }
 }
-    console.error('Erro na busca unificada:', error);
-    showToast('Erro na Busca', error.message, 'error');
-    showEmpty();
-  } finally {
-    hideLoading();
-    refreshIcons();
-  }
-}
 
 /**
  * Busca por gênero digitado no campo de texto
@@ -1601,23 +1593,6 @@ function updateMediaSession(track) {
   } catch (err) {
     console.warn('[MediaSession] Erro ao registrar MediaSession:', err);
   }
-}
-
-  // Registra evento para as métricas analíticas
-  fetch('/api/metrics/play', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      track: {
-        title: track.title,
-        artist: track.artist,
-        genre: AppState.activeGenreName,
-        duration: track.duration
-      }
-    })
-  }).catch(() => {});
-
-  updatePlayingCardsUI();
 }
 
 function togglePlayPause() {
