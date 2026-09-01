@@ -18,17 +18,41 @@ const ffmpegPath = require('ffmpeg-static');
 // EventEmitter para acompanhar o progresso dos downloads e alertas de tráfego
 const downloadEvents = new EventEmitter();
 
-// Pasta padrão de destino das músicas (C:\Users\welli\Music com fallback seguro)
+// Pasta padrão de destino das músicas (pasta nativa de Músicas no diretório do usuário do sistema)
 function resolveMusicFolder() {
-  const customWindowsPath = 'C:\\Users\\welli\\Music';
-  if (process.platform === 'win32' && fs.existsSync(customWindowsPath)) {
-    return customWindowsPath;
+  if (process.env.MUSIC_DIR) {
+    try {
+      const customPath = path.resolve(process.env.MUSIC_DIR);
+      if (!fs.existsSync(customPath)) {
+        fs.mkdirSync(customPath, { recursive: true });
+      }
+      return customPath;
+    } catch (_) {}
   }
-  const userHomeMusic = path.join(os.homedir(), 'Music');
-  if (fs.existsSync(userHomeMusic)) {
-    return userHomeMusic;
+
+  const userHome = os.homedir();
+  const candidates = [
+    path.join(userHome, 'Music'),
+    path.join(userHome, 'Músicas'),
+    path.join(userHome, 'Musicas')
+  ];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
   }
-  return path.resolve(__dirname, '../../musicas');
+
+  // Se não existir, cria a pasta Music no diretório do usuário
+  const defaultUserMusic = path.join(userHome, 'Music');
+  try {
+    if (!fs.existsSync(defaultUserMusic)) {
+      fs.mkdirSync(defaultUserMusic, { recursive: true });
+    }
+    return defaultUserMusic;
+  } catch (_) {
+    return path.resolve(__dirname, '../../musicas');
+  }
 }
 
 const MUSIC_FOLDER = resolveMusicFolder();

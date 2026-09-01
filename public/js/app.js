@@ -24,7 +24,7 @@ const AppState = {
   allDownloadedArtists: [],
   currentModalTrack: null,
   activeDownloads: new Map(), // trackId -> true
-  musicFolderPath: 'C:\\Users\\welli\\Music',
+  musicFolderPath: 'Pasta de Músicas',
 
   // Fase 16: Playlists, Equalizador e Tags
   userPlaylists: [],
@@ -734,9 +734,9 @@ function setSearchMode(mode) {
   });
 
   if (mode === 'unified') {
-    DOM.searchInput.placeholder = 'Buscar simultaneamente nos 4 motores (Deezer, Apple Music, Spotify e YouTube)...';
+    DOM.searchInput.placeholder = 'Buscar música, artista, álbum ou gênero musical...';
     DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar (4 Motores)';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar';
     DOM.genresSection.style.display = 'block';
   } else if (mode === 'discography') {
     DOM.searchInput.placeholder = 'Digite o nome do artista para listar todos os álbuns da discografia oficial...';
@@ -744,24 +744,9 @@ function setSearchMode(mode) {
     DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Ver Discografia';
     DOM.genresSection.style.display = 'block';
   } else if (mode === 'spotify') {
-    DOM.searchInput.placeholder = 'Cole o link de uma música, álbum ou playlist do Spotify (ex: https://open.spotify.com/playlist/...)...';
+    DOM.searchInput.placeholder = 'Cole o link de uma música, álbum ou playlist para download...';
     DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Spotify';
-    DOM.genresSection.style.display = 'none';
-  } else if (mode === 'deezer') {
-    DOM.searchInput.placeholder = 'Digite para pesquisar no catálogo oficial do Deezer...';
-    DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Deezer';
-    DOM.genresSection.style.display = 'none';
-  } else if (mode === 'apple') {
-    DOM.searchInput.placeholder = 'Digite para pesquisar no catálogo Apple Music (iTunes HD)...';
-    DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Apple Music';
-    DOM.genresSection.style.display = 'none';
-  } else if (mode === 'youtube') {
-    DOM.searchInput.placeholder = 'Digite para buscar raridades, remixes, versões ao vivo e animes no YouTube...';
-    DOM.artistSuggestions.style.display = 'flex';
-    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar YouTube';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar Link';
     DOM.genresSection.style.display = 'none';
   } else if (mode === 'artist') {
     DOM.searchInput.placeholder = 'Digite o nome do artista para listar discografia completa...';
@@ -774,6 +759,11 @@ function setSearchMode(mode) {
     DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Filtrar Estilo';
     DOM.genresSection.style.display = 'block';
     DOM.genresSection.scrollIntoView({ behavior: 'smooth' });
+  } else {
+    DOM.searchInput.placeholder = 'Digite música, artista ou álbum...';
+    DOM.artistSuggestions.style.display = 'flex';
+    DOM.searchSubmitBtn.querySelector('.btn-text').textContent = 'Buscar';
+    DOM.genresSection.style.display = 'block';
   }
 
   DOM.searchInput.focus();
@@ -1995,11 +1985,14 @@ async function loadDownloadedTracksList() {
 
       AppState.downloadedTracks = tracks || [];
       AppState.allDownloadedArtists = allArtists || [];
-      AppState.musicFolderPath = folderPath || 'C:\\Users\\welli\\Music';
+      AppState.musicFolderPath = folderPath || AppState.musicFolderPath;
 
       DOM.folderPathDisplay.textContent = AppState.musicFolderPath;
       if (DOM.heroFolderCode) {
         DOM.heroFolderCode.textContent = AppState.musicFolderPath;
+      }
+      if (DOM.profileFolderPathDisplay) {
+        DOM.profileFolderPathDisplay.textContent = AppState.musicFolderPath;
       }
 
       // Atualiza Badges e Contadores
@@ -2497,7 +2490,7 @@ async function loadUserProfileMetrics() {
       // 1. Header do Perfil
       if (DOM.profileNameDisplay) DOM.profileNameDisplay.textContent = user.name || 'Wellington';
       if (DOM.profileLevelChip) DOM.profileLevelChip.textContent = user.level || 'Audiófilo PRO';
-      if (DOM.profileFolderPathDisplay) DOM.profileFolderPathDisplay.textContent = user.storagePath || 'C:\\Users\\welli\\Music';
+      if (DOM.profileFolderPathDisplay) DOM.profileFolderPathDisplay.textContent = user.storagePath || AppState.musicFolderPath;
 
       // 2. KPIs
       if (DOM.kpiTotalTracks) DOM.kpiTotalTracks.textContent = metrics.totalTracksDownloaded || 0;

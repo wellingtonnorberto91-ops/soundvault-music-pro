@@ -6,8 +6,8 @@
   <title>SoundVault | Busca Multi-Fontes & Download de Músicas MP3</title>
   
   <!-- Meta SEO & PWA Mobile -->
-  <meta name="description" content="Busque qualquer música com o Motor Multi-Fontes (Deezer, Apple Music e YouTube) e faça o download automático em MP3 320kbps para o seu computador.">
-  <meta name="keywords" content="músicas, download mp3, buscar artistas, deezer, itunes, youtube music, soundvault">
+  <meta name="description" content="Busque qualquer música e faça o download automático em MP3 320kbps diretamente para a pasta de músicas do seu computador.">
+  <meta name="keywords" content="músicas, download mp3, buscar artistas, discografia, alta fidelidade, soundvault">
   <meta name="theme-color" content="#8b5cf6">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -128,11 +128,11 @@
           <div class="hero-text">
             <div class="hero-chip">
               <i data-lucide="sparkles"></i>
-              <span>4 Motores de Alta Fidelidade: Deezer • Apple Music • Spotify • YouTube</span>
+              <span>Áudio em Alta Fidelidade (MP3 320kbps)</span>
             </div>
             <h1 class="hero-title">Encontre e Baixe Qualquer Música em Alta Resolução</h1>
             <p class="hero-subtitle">
-              Pesquise discografias oficiais, versões ao vivo, remixes, covers e raridades com download automático em MP3 320kbps direto para <code class="folder-code" id="heroFolderCode">C:\Users\welli\Music</code>.
+              Pesquise discografias oficiais, versões ao vivo, remixes, covers e raridades com download automático em MP3 320kbps direto para <code class="folder-code" id="heroFolderCode">sua pasta de Músicas</code>.
             </p>
           </div>
         </div>
@@ -141,29 +141,13 @@
         <div class="search-card">
           <!-- Abas de Navegação de Busca -->
           <div class="search-tabs">
-            <button class="search-tab-btn active" data-mode="unified" title="Pesquisa simultânea em Deezer, Apple Music, Spotify e YouTube">
+            <button class="search-tab-btn active" data-mode="unified" title="Pesquisa rápida e unificada de músicas e artistas">
               <i data-lucide="sparkles"></i>
-              <span>4 Motores Unificados</span>
+              <span>Busca Unificada</span>
             </button>
             <button class="search-tab-btn" data-mode="discography" title="Busca de discografia completa por álbuns de estúdio, EPs e singles">
               <i data-lucide="library"></i>
               <span>Discografia</span>
-            </button>
-            <button class="search-tab-btn" data-mode="spotify" title="Pesquisa direta ou link de playlist/faixa do Spotify">
-              <i data-lucide="music-4"></i>
-              <span>Spotify</span>
-            </button>
-            <button class="search-tab-btn" data-mode="deezer" title="Pesquisa no catálogo oficial Deezer">
-              <i data-lucide="disc"></i>
-              <span>Deezer</span>
-            </button>
-            <button class="search-tab-btn" data-mode="apple" title="Pesquisa no catálogo Apple Music (iTunes HD)">
-              <i data-lucide="music"></i>
-              <span>Apple Music</span>
-            </button>
-            <button class="search-tab-btn" data-mode="youtube" title="Pesquisa no YouTube por raridades, ao vivo e remixes">
-              <i data-lucide="youtube"></i>
-              <span>YouTube</span>
             </button>
             <button class="search-tab-btn" data-mode="artist" title="Busca de discografia completa por artista">
               <i data-lucide="mic"></i>
@@ -172,6 +156,10 @@
             <button class="search-tab-btn" data-mode="genre" title="Filtrar por estilo musical">
               <i data-lucide="disc-3"></i>
               <span>Por Gênero</span>
+            </button>
+            <button class="search-tab-btn" data-mode="spotify" title="Cole link de faixa, álbum ou playlist para download">
+              <i data-lucide="link"></i>
+              <span>Importar Link</span>
             </button>
           </div>
 
@@ -183,7 +171,7 @@
                 type="text" 
                 id="searchInput" 
                 class="search-input" 
-                placeholder="Digite música, artista, álbum ou cole link do Spotify (ex: https://open.spotify.com/album/...)..." 
+                placeholder="Digite música, artista, álbum ou gênero musical..." 
                 autocomplete="off"
                 required
               >
@@ -196,15 +184,6 @@
               <i data-lucide="arrow-right"></i>
             </button>
           </form>
-
-          <!-- Status das Fontes de Pesquisa Conectadas -->
-          <div class="search-engines-info">
-            <span class="search-engines-label"><i data-lucide="globe"></i> Fontes Conectadas:</span>
-            <span class="engine-pill engine-deezer"><i data-lucide="disc"></i> Deezer</span>
-            <span class="engine-pill engine-apple"><i data-lucide="music"></i> Apple Music</span>
-            <span class="engine-pill engine-spotify"><i data-lucide="music-4"></i> Spotify</span>
-            <span class="engine-pill engine-yt"><i data-lucide="youtube"></i> YouTube</span>
-          </div>
 
           <!-- Sugestões Rápidas de Artistas e Hits -->
           <div class="artist-suggestions" id="artistSuggestions">
@@ -345,7 +324,7 @@
                 <i data-lucide="flame" class="section-icon"></i>
                 Resultados da Busca
               </h2>
-              <p class="section-desc" id="resultsSubtitle">Encontradas em Deezer, Apple Music e YouTube</p>
+              <p class="section-desc" id="resultsSubtitle">Músicas mais tocadas ordenadas por popularidade</p>
             </div>
             <div class="results-meta">
               <button class="btn-download-all" id="downloadAllBtn" title="Baixar todas as músicas listadas simultaneamente">
@@ -372,13 +351,13 @@
               <i data-lucide="music"></i>
             </div>
             <h3 class="empty-title">Nenhuma música ou álbum encontrado</h3>
-            <p class="empty-desc">Tente digitar outros termos ou busque por "YouTube / Raras / Ao Vivo".</p>
+            <p class="empty-desc">Tente digitar outros termos como nome do artista ou música.</p>
           </div>
 
           <!-- Estado de Carregamento -->
           <div class="loading-state" id="loadingState" style="display: none;">
             <div class="spinner-large"></div>
-            <p class="loading-text" id="loadingText">Buscando em Deezer, Apple Music e YouTube...</p>
+            <p class="loading-text" id="loadingText">Localizando as melhores faixas...</p>
           </div>
         </section>
 
@@ -622,7 +601,7 @@
               <h2 class="profile-name" id="profileNameDisplay">Wellington Norberto</h2>
               <p class="profile-desc">Acervo de Músicas em Alta Resolução 320kbps • Desenvolvido por Wellington Norberto</p>
               <div class="profile-meta-tags">
-                <span class="meta-tag"><i data-lucide="folder"></i> <span id="profileFolderPathDisplay">C:\Users\welli\Music</span></span>
+                <span class="meta-tag"><i data-lucide="folder"></i> <span id="profileFolderPathDisplay">Pasta de Músicas</span></span>
                 <span class="meta-tag"><i data-lucide="sparkles"></i> 100% Taxa de Integridade</span>
               </div>
             </div>
@@ -908,7 +887,7 @@
               <div class="spec-path-header">
                 <span class="spec-path-label"><i data-lucide="file-code"></i> Localização no Computador:</span>
               </div>
-              <code class="spec-path-text" id="specFullPath">C:\Users\welli\Music\...</code>
+              <code class="spec-path-text" id="specFullPath">Pasta de Músicas/...</code>
             </div>
           </div>
 
@@ -1244,7 +1223,7 @@
 
           <div class="edit-tags-notice">
             <i data-lucide="shield-check"></i>
-            <span>Se o título ou artista forem alterados, o arquivo em <code>C:\Users\welli\Music</code> será renomeado com segurança e as playlists serão sincronizadas automaticamente.</span>
+            <span>Se o título ou artista forem alterados, o arquivo na pasta de músicas do computador será renomeado com segurança e as playlists serão sincronizadas automaticamente.</span>
           </div>
 
           <div class="form-actions-row">
