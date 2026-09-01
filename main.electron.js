@@ -83,6 +83,21 @@ app.whenReady().then(async () => {
 
   createMainWindow();
 
+  // Habilita atalhos de desenvolvimento e recarregamento rápido
+  const { globalShortcut } = require('electron');
+  globalShortcut.register('CommandOrControl+R', () => {
+    if (mainWindow) mainWindow.reload();
+  });
+  globalShortcut.register('F5', () => {
+    if (mainWindow) mainWindow.reload();
+  });
+  globalShortcut.register('CommandOrControl+Shift+I', () => {
+    if (mainWindow) mainWindow.webContents.toggleDevTools();
+  });
+  globalShortcut.register('F12', () => {
+    if (mainWindow) mainWindow.webContents.toggleDevTools();
+  });
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();
@@ -92,6 +107,8 @@ app.whenReady().then(async () => {
 
 // Fechamento da aplicação
 app.on('window-all-closed', () => {
+  const { globalShortcut } = require('electron');
+  globalShortcut.unregisterAll();
   if (process.platform !== 'darwin') {
     app.quit();
   }
