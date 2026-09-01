@@ -42,7 +42,26 @@ const AppState = {
   artistDiscographyStats: null,
   activeDiscographyTypeFilter: 'all',
   activeDiscographySort: 'year_desc',
-  activeResultsViewMode: 'tracks' // 'tracks' | 'albums'
+  activeResultsViewMode: 'tracks', // 'tracks' | 'albums'
+
+  // Fase 18: Karaokê LRC, Fila de Reprodução e Sleep Timer
+  playQueue: [],
+  karaoke: {
+    isOpen: false,
+    mode: 'synced', // 'synced' | 'plain'
+    track: null,
+    lyrics: null,
+    syncedLines: [], // [{ time: number, text: string }]
+    currentLineIndex: -1
+  },
+  sleepTimer: {
+    active: false,
+    minutes: 0,
+    endsAt: null,
+    intervalId: null,
+    mode: 'minutes', // 'minutes' | 'end_of_track'
+    originalVolume: 0.85
+  }
 };
 
 // Elementos do DOM
@@ -296,6 +315,53 @@ const DOM = {
   btnResetEqFlat: document.getElementById('btnResetEqFlat'),
   btnApplyEqClose: document.getElementById('btnApplyEqClose'),
 
+  // Fase 18: Botões do Player
+  btnPlayerLyrics: document.getElementById('btnPlayerLyrics'),
+  btnPlayQueue: document.getElementById('btnPlayQueue'),
+  playerQueueCountBadge: document.getElementById('playerQueueCountBadge'),
+  btnSleepTimer: document.getElementById('btnSleepTimer'),
+  playerSleepTimerBadge: document.getElementById('playerSleepTimerBadge'),
+
+  // Fase 18: Modal Modo Karaokê & Letras Sincronizadas
+  karaokeModal: document.getElementById('karaokeModal'),
+  karaokeBgBlur: document.getElementById('karaokeBgBlur'),
+  karaokeCoverThumb: document.getElementById('karaokeCoverThumb'),
+  karaokeTrackTitle: document.getElementById('karaokeTrackTitle'),
+  karaokeTrackArtist: document.getElementById('karaokeTrackArtist'),
+  btnKaraokeModeSynced: document.getElementById('btnKaraokeModeSynced'),
+  btnKaraokeModePlain: document.getElementById('btnKaraokeModePlain'),
+  btnCopyKaraokeLyrics: document.getElementById('btnCopyKaraokeLyrics'),
+  btnCloseKaraokeModal: document.getElementById('btnCloseKaraokeModal'),
+  karaokeLoading: document.getElementById('karaokeLoading'),
+  karaokeEmpty: document.getElementById('karaokeEmpty'),
+  karaokeEmptyMessage: document.getElementById('karaokeEmptyMessage'),
+  karaokeSyncedContainer: document.getElementById('karaokeSyncedContainer'),
+  karaokeLyricsList: document.getElementById('karaokeLyricsList'),
+  karaokePlainContainer: document.getElementById('karaokePlainContainer'),
+  karaokePlainText: document.getElementById('karaokePlainText'),
+  karaokeStatusTag: document.getElementById('karaokeStatusTag'),
+
+  // Fase 18: Modal da Fila de Reprodução ("Up Next")
+  playQueueModal: document.getElementById('playQueueModal'),
+  btnClosePlayQueueModal: document.getElementById('btnClosePlayQueueModal'),
+  queueCurrentCard: document.getElementById('queueCurrentCard'),
+  queueCurrentCover: document.getElementById('queueCurrentCover'),
+  queueCurrentTitle: document.getElementById('queueCurrentTitle'),
+  queueCurrentArtist: document.getElementById('queueCurrentArtist'),
+  queueUpcomingCount: document.getElementById('queueUpcomingCount'),
+  btnClearQueueBtn: document.getElementById('btnClearQueueBtn'),
+  queueUpcomingList: document.getElementById('queueUpcomingList'),
+  queueEmptyState: document.getElementById('queueEmptyState'),
+
+  // Fase 18: Modal do Sleep Timer
+  sleepTimerModal: document.getElementById('sleepTimerModal'),
+  btnCloseSleepTimerModal: document.getElementById('btnCloseSleepTimerModal'),
+  sleepActiveStatus: document.getElementById('sleepActiveStatus'),
+  sleepCountdownText: document.getElementById('sleepCountdownText'),
+  btnCancelSleepTimer: document.getElementById('btnCancelSleepTimer'),
+  sleepCustomMinutes: document.getElementById('sleepCustomMinutes'),
+  btnApplyCustomSleepTimer: document.getElementById('btnApplyCustomSleepTimer'),
+
   // Toasts
   toastContainer: document.getElementById('toastContainer')
 };
@@ -345,6 +411,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setupAudioPlayer();
   setupPWAandMobile();
   initEqualizerUI();
+  initPhase18UI();
+  setupGlobalKeyboardShortcuts();
   loadGenres();
   loadDownloadedTracksList();
   loadUserPlaylists();
@@ -1182,6 +1250,16 @@ function renderTracks(tracks) {
           <i data-lucide="plus-circle"></i>
           <span>Playlist</span>
         </button>
+
+        <button 
+          type="button" 
+          class="btn-card-add-queue" 
+          id="btnAddQueue-${track.id}" 
+          title="Adicionar à fila de reprodução"
+        >
+          <i data-lucide="list-plus"></i>
+          <span>+ Fila</span>
+        </button>
       </div>
     `;
 
@@ -1207,6 +1285,16 @@ function renderTracks(tracks) {
         e.stopPropagation();
         e.preventDefault();
         openAddToPlaylistModal(track);
+      });
+    }
+
+    // Evento de Adicionar à Fila
+    const addQueueBtn = card.querySelector(`#btnAddQueue-${track.id}`);
+    if (addQueueBtn) {
+      addQueueBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        addToPlayQueueEnd(track);
       });
     }
 
@@ -1276,10 +1364,32 @@ function setupAudioPlayer() {
       DOM.playerProgressBarFill.style.width = `${progressPercent}%`;
       DOM.playerCurrentTime.textContent = formatTime(audio.currentTime);
       DOM.playerTotalTime.textContent = formatTime(audio.duration);
+
+      // Sincroniza linha do Karaokê em tempo real
+      if (AppState.karaoke.isOpen) {
+        updateKaraokeSyncedLine(audio.currentTime);
+      }
     }
   });
 
   audio.addEventListener('ended', () => {
+    // 1. Verifica se Sleep Timer está ativo no modo "fim da faixa"
+    if (AppState.sleepTimer.active && AppState.sleepTimer.mode === 'end_of_track') {
+      cancelSleepTimer();
+      audio.pause();
+      showToast('Sleep Timer 🌙', 'A música terminou e a reprodução foi pausada para o seu descanso.', 'info');
+      return;
+    }
+
+    // 2. Se houver faixas na fila "Up Next", toca a próxima da fila
+    if (AppState.playQueue.length > 0) {
+      const nextTrack = AppState.playQueue.shift();
+      updatePlayQueueUI();
+      playTrack(nextTrack);
+      return;
+    }
+
+    // 3. Caso contrário, segue o fluxo normal da lista
     playNextTrack();
   });
 
@@ -1362,32 +1472,94 @@ function playTrack(track) {
 
   DOM.playerTitle.textContent = track.title;
   DOM.playerArtist.textContent = track.artist;
-  DOM.playerCoverImg.src = track.albumCoverThumb || track.albumCover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80';
+  const coverSrc = track.albumCoverThumb || track.albumCover || track.cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80';
+  DOM.playerCoverImg.src = coverSrc;
   
   DOM.audioElement.src = track.previewUrl;
   DOM.audioElement.play().catch(err => {
     console.warn('Autoplay bloqueado ou erro ao tocar:', err);
   });
 
-  // Integração com MediaSession para celulares (Tela de Bloqueio & Central de Controle)
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
+  // Atualiza MediaSession nativo
+  updateMediaSession(track);
+
+  // Se o modal de Karaokê estiver aberto, atualiza para a nova faixa
+  if (AppState.karaoke.isOpen) {
+    if (DOM.karaokeTrackTitle) DOM.karaokeTrackTitle.textContent = track.title;
+    if (DOM.karaokeTrackArtist) DOM.karaokeTrackArtist.textContent = track.artist;
+    if (DOM.karaokeCoverThumb) DOM.karaokeCoverThumb.src = coverSrc;
+    if (DOM.karaokeBgBlur) DOM.karaokeBgBlur.style.backgroundImage = `url('${coverSrc}')`;
+    loadKaraokeForTrack(track);
+  }
+
+  // Atualiza card da faixa na fila se estiver aberta
+  if (DOM.playQueueModal && DOM.playQueueModal.style.display === 'flex') {
+    renderPlayQueueModal();
+  }
+
+  // Registra evento para as métricas analíticas
+  fetch('/api/metrics/play', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      track: {
         title: track.title,
         artist: track.artist,
-        album: track.album || 'SoundVault Music',
-        artwork: [
-          { src: track.albumCoverThumb || track.albumCover, sizes: '96x96', type: 'image/png' },
-          { src: track.albumCover || track.albumCoverThumb, sizes: '512x512', type: 'image/png' }
-        ]
-      });
+        genre: AppState.activeGenreName,
+        duration: track.duration
+      }
+    })
+  }).catch(() => {});
 
-      navigator.mediaSession.setActionHandler('play', () => togglePlayPause());
-      navigator.mediaSession.setActionHandler('pause', () => togglePlayPause());
-      navigator.mediaSession.setActionHandler('previoustrack', () => playPrevTrack());
-      navigator.mediaSession.setActionHandler('nexttrack', () => playNextTrack());
-    } catch (_) {}
+  updatePlayingCardsUI();
+}
+
+/**
+ * Atualiza o controlador MediaSession do sistema operacional (Windows 10/11, Android, iOS)
+ */
+function updateMediaSession(track) {
+  if (!('mediaSession' in navigator) || !track) return;
+
+  try {
+    const coverHigh = track.albumCover || track.albumCoverThumb || track.cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80';
+    const coverThumb = track.albumCoverThumb || coverHigh;
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      album: track.album || 'SoundVault Music PRO',
+      artwork: [
+        { src: coverThumb, sizes: '96x96', type: 'image/jpeg' },
+        { src: coverThumb, sizes: '128x128', type: 'image/jpeg' },
+        { src: coverHigh, sizes: '256x256', type: 'image/jpeg' },
+        { src: coverHigh, sizes: '512x512', type: 'image/jpeg' }
+      ]
+    });
+
+    navigator.mediaSession.setActionHandler('play', () => togglePlayPause());
+    navigator.mediaSession.setActionHandler('pause', () => togglePlayPause());
+    navigator.mediaSession.setActionHandler('previoustrack', () => playPrevTrack());
+    navigator.mediaSession.setActionHandler('nexttrack', () => playNextTrack());
+    navigator.mediaSession.setActionHandler('seekbackward', () => {
+      if (DOM.audioElement) DOM.audioElement.currentTime = Math.max(0, DOM.audioElement.currentTime - 5);
+    });
+    navigator.mediaSession.setActionHandler('seekforward', () => {
+      if (DOM.audioElement && DOM.audioElement.duration) {
+        DOM.audioElement.currentTime = Math.min(DOM.audioElement.duration, DOM.audioElement.currentTime + 5);
+      }
+    });
+    navigator.mediaSession.setActionHandler('seekto', (details) => {
+      if (details.seekTime !== null && details.seekTime !== undefined && DOM.audioElement) {
+        DOM.audioElement.currentTime = details.seekTime;
+      }
+    });
+    navigator.mediaSession.setActionHandler('stop', () => {
+      if (DOM.audioElement) DOM.audioElement.pause();
+    });
+  } catch (err) {
+    console.warn('[MediaSession] Erro ao registrar MediaSession:', err);
   }
+}
 
   // Registra evento para as métricas analíticas
   fetch('/api/metrics/play', {
@@ -3628,6 +3800,642 @@ async function downloadFullAlbum(albumId, albumTitle = 'Álbum') {
     showToast('Álbum Completo Salvo! 🎉', `Todas as músicas de "${albumData.title}" foram processadas com sucesso!`, 'success');
   } catch (err) {
     showToast('Erro no Download do Álbum', err.message, 'error');
+  }
+}
+
+// ==========================================================================
+// Fase 18: PARSER DE LETRAS SINCRONIZADAS (.LRC) & MODO KARAOKÊ
+// ==========================================================================
+
+/**
+ * Converte texto no formato LRC com timestamps [mm:ss.xx] em array ordenado
+ * @param {string} lrcText 
+ * @returns {Array<{ time: number, text: string }>}
+ */
+function parseLrc(lrcText) {
+  if (!lrcText) return [];
+  const lines = lrcText.split('\n');
+  const result = [];
+  const timeRegex = /\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]/g;
+
+  for (const line of lines) {
+    const matches = [...line.matchAll(timeRegex)];
+    const text = line.replace(timeRegex, '').trim();
+    if (matches.length > 0 && text) {
+      for (const match of matches) {
+        const mins = parseInt(match[1], 10);
+        const secs = parseInt(match[2], 10);
+        const ms = match[3] ? (match[3].length === 2 ? parseInt(match[3], 10) * 10 : parseInt(match[3], 10)) : 0;
+        const time = mins * 60 + secs + ms / 1000;
+        result.push({ time, text });
+      }
+    }
+  }
+  return result.sort((a, b) => a.time - b.time);
+}
+
+/**
+ * Abre o modal de Karaokê e sincroniza as letras em tempo real
+ */
+async function openKaraokeModal(targetTrack = null) {
+  const track = targetTrack || AppState.currentTrack;
+  if (!track) {
+    showToast('Aviso', 'Selecione ou toque uma música para abrir o Modo Karaokê.', 'warning');
+    return;
+  }
+
+  AppState.karaoke.isOpen = true;
+  AppState.karaoke.track = track;
+
+  if (DOM.karaokeModal) DOM.karaokeModal.style.display = 'flex';
+
+  const coverSrc = track.albumCover || track.albumCoverThumb || track.cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80';
+  if (DOM.karaokeCoverThumb) DOM.karaokeCoverThumb.src = coverSrc;
+  if (DOM.karaokeTrackTitle) DOM.karaokeTrackTitle.textContent = track.title;
+  if (DOM.karaokeTrackArtist) DOM.karaokeTrackArtist.textContent = track.artist;
+  if (DOM.karaokeBgBlur) DOM.karaokeBgBlur.style.backgroundImage = `url('${coverSrc}')`;
+
+  await loadKaraokeForTrack(track);
+}
+
+function closeKaraokeModal() {
+  AppState.karaoke.isOpen = false;
+  if (DOM.karaokeModal) DOM.karaokeModal.style.display = 'none';
+}
+
+function setKaraokeMode(mode) {
+  AppState.karaoke.mode = mode;
+
+  if (DOM.btnKaraokeModeSynced) DOM.btnKaraokeModeSynced.classList.toggle('active', mode === 'synced');
+  if (DOM.btnKaraokeModePlain) DOM.btnKaraokeModePlain.classList.toggle('active', mode === 'plain');
+
+  if (mode === 'synced') {
+    if (DOM.karaokeSyncedContainer) DOM.karaokeSyncedContainer.style.display = 'block';
+    if (DOM.karaokePlainContainer) DOM.karaokePlainContainer.style.display = 'none';
+  } else {
+    if (DOM.karaokeSyncedContainer) DOM.karaokeSyncedContainer.style.display = 'none';
+    if (DOM.karaokePlainContainer) DOM.karaokePlainContainer.style.display = 'block';
+  }
+}
+
+async function loadKaraokeForTrack(track) {
+  if (!DOM.karaokeLoading || !DOM.karaokeEmpty || !DOM.karaokeLyricsList || !DOM.karaokePlainText) return;
+
+  DOM.karaokeLoading.style.display = 'flex';
+  DOM.karaokeEmpty.style.display = 'none';
+  DOM.karaokeLyricsList.innerHTML = '';
+  DOM.karaokePlainText.textContent = '';
+  AppState.karaoke.currentLineIndex = -1;
+
+  try {
+    const queryUrl = track.fileName 
+      ? `/api/downloads/lyrics/${encodeURIComponent(track.fileName)}`
+      : `/api/music/lyrics?artist=${encodeURIComponent(track.artist)}&title=${encodeURIComponent(track.title)}`;
+
+    const res = await fetch(queryUrl);
+    const json = await res.json();
+
+    DOM.karaokeLoading.style.display = 'none';
+
+    if (json.success && json.data && (json.data.syncedLyrics || json.data.lyrics)) {
+      AppState.karaoke.lyrics = json.data;
+      DOM.karaokePlainText.textContent = json.data.lyrics || json.data.syncedLyrics;
+
+      if (json.data.syncedLyrics) {
+        const parsed = parseLrc(json.data.syncedLyrics);
+        AppState.karaoke.syncedLines = parsed;
+
+        if (parsed.length > 0) {
+          renderKaraokeSyncedLyrics(parsed);
+          setKaraokeMode('synced');
+          if (DOM.karaokeStatusTag) {
+            DOM.karaokeStatusTag.innerHTML = `<i data-lucide="sparkles"></i> ${json.data.source || 'LRCLib Oficial'} • Sincronizado`;
+            refreshIcons(DOM.karaokeStatusTag);
+          }
+          return;
+        }
+      }
+
+      // Fallback para texto plano
+      AppState.karaoke.syncedLines = [];
+      setKaraokeMode('plain');
+      if (DOM.karaokeStatusTag) {
+        DOM.karaokeStatusTag.innerHTML = `<i data-lucide="file-text"></i> ${json.data.source || 'Letra Oficial'} • Texto Estático`;
+        refreshIcons(DOM.karaokeStatusTag);
+      }
+    } else {
+      DOM.karaokeEmpty.style.display = 'flex';
+      if (DOM.karaokeEmptyMessage) {
+        DOM.karaokeEmptyMessage.textContent = json.data?.message || `Letra não encontrada para "${track.artist} - ${track.title}".`;
+      }
+    }
+  } catch (err) {
+    DOM.karaokeLoading.style.display = 'none';
+    DOM.karaokeEmpty.style.display = 'flex';
+    if (DOM.karaokeEmptyMessage) {
+      DOM.karaokeEmptyMessage.textContent = 'Não foi possível carregar a letra no momento.';
+    }
+  }
+}
+
+function renderKaraokeSyncedLyrics(lines) {
+  if (!DOM.karaokeLyricsList) return;
+  DOM.karaokeLyricsList.innerHTML = '';
+
+  lines.forEach((line, idx) => {
+    const lineElem = document.createElement('div');
+    lineElem.className = 'karaoke-line future';
+    lineElem.id = `kLine-${idx}`;
+    lineElem.setAttribute('data-time', line.time);
+
+    lineElem.innerHTML = `
+      <span class="karaoke-line-chip">${formatTime(line.time)}</span>
+      <span class="karaoke-line-text">${line.text}</span>
+    `;
+
+    lineElem.addEventListener('click', () => {
+      seekKaraokeTo(line.time);
+    });
+
+    DOM.karaokeLyricsList.appendChild(lineElem);
+  });
+}
+
+function updateKaraokeSyncedLine(currentTime) {
+  if (!AppState.karaoke.isOpen || AppState.karaoke.mode !== 'synced' || AppState.karaoke.syncedLines.length === 0) {
+    return;
+  }
+
+  const lines = AppState.karaoke.syncedLines;
+  let activeIdx = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    if (currentTime >= lines[i].time) {
+      activeIdx = i;
+    } else {
+      break;
+    }
+  }
+
+  if (activeIdx !== AppState.karaoke.currentLineIndex) {
+    AppState.karaoke.currentLineIndex = activeIdx;
+
+    lines.forEach((_, idx) => {
+      const elem = document.getElementById(`kLine-${idx}`);
+      if (!elem) return;
+
+      if (idx === activeIdx) {
+        elem.className = 'karaoke-line active';
+        elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (idx < activeIdx) {
+        elem.className = 'karaoke-line past';
+      } else {
+        elem.className = 'karaoke-line future';
+      }
+    });
+  }
+}
+
+function seekKaraokeTo(seconds) {
+  if (DOM.audioElement) {
+    DOM.audioElement.currentTime = seconds;
+    if (DOM.audioElement.paused) DOM.audioElement.play();
+  }
+}
+
+function copyKaraokeLyrics() {
+  const text = DOM.karaokePlainText?.textContent || AppState.karaoke.lyrics?.lyrics;
+  if (text) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Letra Copiada! 📋', 'Letra da música copiada para a área de transferência.', 'success');
+    });
+  }
+}
+
+// ==========================================================================
+// Fase 18: FILA DINÂMICA DE REPRODUÇÃO ("UP NEXT")
+// ==========================================================================
+
+function openPlayQueueModal() {
+  if (DOM.playQueueModal) DOM.playQueueModal.style.display = 'flex';
+  renderPlayQueueModal();
+}
+
+function closePlayQueueModal() {
+  if (DOM.playQueueModal) DOM.playQueueModal.style.display = 'none';
+}
+
+function addToPlayQueueNext(track) {
+  if (!track) return;
+  AppState.playQueue.unshift(track);
+  updatePlayQueueUI();
+  showToast('Tocar a Seguir 🎵', `"${track.title}" será a próxima música reproduzida.`, 'info');
+}
+
+function addToPlayQueueEnd(track) {
+  if (!track) return;
+  AppState.playQueue.push(track);
+  updatePlayQueueUI();
+  showToast('Adicionada à Fila 📑', `"${track.title}" adicionada ao fim da fila.`, 'info');
+}
+
+function removeFromPlayQueue(index) {
+  if (index >= 0 && index < AppState.playQueue.length) {
+    const removed = AppState.playQueue.splice(index, 1)[0];
+    updatePlayQueueUI();
+    renderPlayQueueModal();
+    showToast('Removida da Fila', `"${removed.title}" foi removida da fila.`, 'info');
+  }
+}
+
+function clearPlayQueue() {
+  AppState.playQueue = [];
+  updatePlayQueueUI();
+  renderPlayQueueModal();
+  showToast('Fila Limpa', 'Todas as faixas da fila foram removidas.', 'info');
+}
+
+function updatePlayQueueUI() {
+  const count = AppState.playQueue.length;
+  if (DOM.playerQueueCountBadge) {
+    DOM.playerQueueCountBadge.textContent = count;
+    DOM.playerQueueCountBadge.style.display = count > 0 ? 'inline-block' : 'none';
+  }
+}
+
+function renderPlayQueueModal() {
+  // 1. Faixa atual
+  const current = AppState.currentTrack;
+  if (current) {
+    if (DOM.queueCurrentTitle) DOM.queueCurrentTitle.textContent = current.title;
+    if (DOM.queueCurrentArtist) DOM.queueCurrentArtist.textContent = current.artist;
+    if (DOM.queueCurrentCover) {
+      DOM.queueCurrentCover.src = current.albumCoverThumb || current.albumCover || current.cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80';
+    }
+  } else {
+    if (DOM.queueCurrentTitle) DOM.queueCurrentTitle.textContent = 'Nenhuma música tocando';
+    if (DOM.queueCurrentArtist) DOM.queueCurrentArtist.textContent = 'Selecione uma faixa para iniciar';
+  }
+
+  // 2. Fila a seguir
+  if (DOM.queueUpcomingCount) DOM.queueUpcomingCount.textContent = AppState.playQueue.length;
+
+  if (!DOM.queueUpcomingList) return;
+  DOM.queueUpcomingList.innerHTML = '';
+
+  if (AppState.playQueue.length === 0) {
+    if (DOM.queueEmptyState) DOM.queueEmptyState.style.display = 'flex';
+    return;
+  }
+
+  if (DOM.queueEmptyState) DOM.queueEmptyState.style.display = 'none';
+
+  AppState.playQueue.forEach((track, idx) => {
+    const item = document.createElement('div');
+    item.className = 'queue-item-row';
+    const coverSrc = track.albumCoverThumb || track.albumCover || track.cover || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=80&q=80';
+
+    item.innerHTML = `
+      <span class="queue-item-pos">#${idx + 1}</span>
+      <img src="${coverSrc}" class="queue-item-cover" alt="Capa">
+      <div class="queue-item-info">
+        <h4 class="queue-item-title" title="${track.title}">${track.title}</h4>
+        <p class="queue-item-artist">${track.artist}</p>
+      </div>
+      <div class="queue-item-actions">
+        <button class="btn-queue-action-play" title="Tocar Agora">
+          <i data-lucide="play"></i>
+        </button>
+        <button class="btn-queue-action-remove" title="Remover da Fila">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    `;
+
+    // Ação Tocar Agora
+    item.querySelector('.btn-queue-action-play').addEventListener('click', () => {
+      AppState.playQueue.splice(idx, 1);
+      updatePlayQueueUI();
+      playTrack(track);
+      closePlayQueueModal();
+    });
+
+    // Ação Remover
+    item.querySelector('.btn-queue-action-remove').addEventListener('click', () => {
+      removeFromPlayQueue(idx);
+    });
+
+    DOM.queueUpcomingList.appendChild(item);
+  });
+
+  refreshIcons(DOM.queueUpcomingList);
+}
+
+// ==========================================================================
+// Fase 18: TEMPORIZADOR INTELIGENTE (SLEEP TIMER)
+// ==========================================================================
+
+function openSleepTimerModal() {
+  if (DOM.sleepTimerModal) DOM.sleepTimerModal.style.display = 'flex';
+  updateSleepTimerModalUI();
+}
+
+function closeSleepTimerModal() {
+  if (DOM.sleepTimerModal) DOM.sleepTimerModal.style.display = 'none';
+}
+
+function startSleepTimer(minutes, mode = 'minutes') {
+  cancelSleepTimer();
+
+  AppState.sleepTimer.active = true;
+  AppState.sleepTimer.mode = mode;
+  AppState.sleepTimer.originalVolume = DOM.audioElement.volume || 0.85;
+
+  if (mode === 'end_of_track') {
+    AppState.sleepTimer.minutes = 0;
+    AppState.sleepTimer.endsAt = null;
+    showToast('Sleep Timer Ativado 🌙', 'A música será pausada ao final da faixa atual.', 'info');
+  } else {
+    AppState.sleepTimer.minutes = minutes;
+    AppState.sleepTimer.endsAt = Date.now() + minutes * 60 * 1000;
+    showToast('Sleep Timer Ativado 🌙', `Áudio será pausado em ${minutes} minutos com fade-out suave.`, 'info');
+    
+    // Inicia intervalo de contagem regressiva
+    AppState.sleepTimer.intervalId = setInterval(tickSleepTimer, 1000);
+  }
+
+  updateSleepTimerBadge();
+  updateSleepTimerModalUI();
+  closeSleepTimerModal();
+}
+
+function cancelSleepTimer() {
+  if (AppState.sleepTimer.intervalId) {
+    clearInterval(AppState.sleepTimer.intervalId);
+    AppState.sleepTimer.intervalId = null;
+  }
+  AppState.sleepTimer.active = false;
+  AppState.sleepTimer.endsAt = null;
+
+  // Restaura volume se estava em fadeout
+  if (DOM.audioElement && AppState.sleepTimer.originalVolume) {
+    DOM.audioElement.volume = AppState.sleepTimer.originalVolume;
+    if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = AppState.sleepTimer.originalVolume;
+  }
+
+  updateSleepTimerBadge();
+  updateSleepTimerModalUI();
+}
+
+function tickSleepTimer() {
+  if (!AppState.sleepTimer.active || !AppState.sleepTimer.endsAt) return;
+
+  const remainingMs = AppState.sleepTimer.endsAt - Date.now();
+
+  if (remainingMs <= 0) {
+    // Timer esgotado: pausa áudio
+    cancelSleepTimer();
+    if (DOM.audioElement) {
+      DOM.audioElement.pause();
+    }
+    showToast('Bons Sonhos! 🌙', 'O temporizador encerrou e a música foi pausada suavemente.', 'info');
+    return;
+  }
+
+  // Fade-out suave nos últimos 30 segundos
+  if (remainingMs <= 30000 && DOM.audioElement && !DOM.audioElement.paused) {
+    const fadeRatio = remainingMs / 30000;
+    DOM.audioElement.volume = Math.max(0, AppState.sleepTimer.originalVolume * fadeRatio);
+    if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = DOM.audioElement.volume;
+  }
+
+  updateSleepTimerBadge(remainingMs);
+  updateSleepCountdownText(remainingMs);
+}
+
+function updateSleepTimerBadge(remainingMs = null) {
+  if (!DOM.playerSleepTimerBadge) return;
+
+  if (!AppState.sleepTimer.active) {
+    DOM.playerSleepTimerBadge.style.display = 'none';
+    DOM.playerSleepTimerBadge.textContent = '';
+    return;
+  }
+
+  DOM.playerSleepTimerBadge.style.display = 'inline-block';
+  if (AppState.sleepTimer.mode === 'end_of_track') {
+    DOM.playerSleepTimerBadge.textContent = '1 Faixa';
+  } else if (remainingMs !== null) {
+    const totalSecs = Math.max(0, Math.floor(remainingMs / 1000));
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    DOM.playerSleepTimerBadge.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  } else {
+    DOM.playerSleepTimerBadge.textContent = `${AppState.sleepTimer.minutes}m`;
+  }
+}
+
+function updateSleepCountdownText(remainingMs) {
+  if (!DOM.sleepCountdownText) return;
+  const totalSecs = Math.max(0, Math.floor(remainingMs / 1000));
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  DOM.sleepCountdownText.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs} restantes`;
+}
+
+function updateSleepTimerModalUI() {
+  if (!DOM.sleepActiveStatus) return;
+
+  if (AppState.sleepTimer.active) {
+    DOM.sleepActiveStatus.style.display = 'flex';
+    if (AppState.sleepTimer.mode === 'end_of_track') {
+      if (DOM.sleepCountdownText) DOM.sleepCountdownText.textContent = 'Desligar ao término da música atual';
+    }
+  } else {
+    DOM.sleepActiveStatus.style.display = 'none';
+  }
+}
+
+// ==========================================================================
+// Fase 18: ATALHOS DE TECLADO GLOBAIS
+// ==========================================================================
+
+function setupGlobalKeyboardShortcuts() {
+  window.addEventListener('keydown', (e) => {
+    const activeTag = document.activeElement?.tagName?.toLowerCase();
+    if (activeTag === 'input' || activeTag === 'textarea' || document.activeElement?.isContentEditable) {
+      return;
+    }
+
+    const audio = DOM.audioElement;
+
+    // Espaço: Play/Pause
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlayPause();
+    }
+    // Seta Direita: Avançar 5s / Shift + Seta: Próxima
+    else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        playNextTrack();
+      } else if (audio && audio.duration) {
+        audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+      }
+    }
+    // Seta Esquerda: Voltar 5s / Shift + Seta: Anterior
+    else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        playPrevTrack();
+      } else if (audio) {
+        audio.currentTime = Math.max(0, audio.currentTime - 5);
+      }
+    }
+    // Seta Cima: Aumentar volume
+    else if (e.code === 'ArrowUp') {
+      e.preventDefault();
+      if (audio) {
+        const newVol = Math.min(1, (audio.volume || 0.85) + 0.05);
+        audio.volume = newVol;
+        if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = newVol;
+        updateVolumeIcon(newVol);
+      }
+    }
+    // Seta Baixo: Diminuir volume
+    else if (e.code === 'ArrowDown') {
+      e.preventDefault();
+      if (audio) {
+        const newVol = Math.max(0, (audio.volume || 0.85) - 0.05);
+        audio.volume = newVol;
+        if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = newVol;
+        updateVolumeIcon(newVol);
+      }
+    }
+    // Tecla M: Mudo / Desmudo
+    else if (e.key === 'm' || e.key === 'M') {
+      if (DOM.playerVolumeBtn) DOM.playerVolumeBtn.click();
+    }
+    // Tecla L: Abrir/Fechar Karaokê
+    else if (e.key === 'l' || e.key === 'L') {
+      if (AppState.karaoke.isOpen) {
+        closeKaraokeModal();
+      } else {
+        openKaraokeModal();
+      }
+    }
+    // Tecla Q: Abrir/Fechar Fila Up Next
+    else if (e.key === 'q' || e.key === 'Q') {
+      if (DOM.playQueueModal && DOM.playQueueModal.style.display === 'flex') {
+        closePlayQueueModal();
+      } else {
+        openPlayQueueModal();
+      }
+    }
+    // Tecla T: Abrir/Fechar Sleep Timer
+    else if (e.key === 't' || e.key === 'T') {
+      if (DOM.sleepTimerModal && DOM.sleepTimerModal.style.display === 'flex') {
+        closeSleepTimerModal();
+      } else {
+        openSleepTimerModal();
+      }
+    }
+    // Tecla Escape: Fechar modais abertos
+    else if (e.key === 'Escape') {
+      closeKaraokeModal();
+      closePlayQueueModal();
+      closeSleepTimerModal();
+      closeEqualizerModal();
+      closePlaylistModal();
+      closeAddToPlaylistModal();
+      closeEditTagsModal();
+      closeTrackInfoModal();
+    }
+  });
+}
+
+// ==========================================================================
+// Fase 18: INICIALIZAÇÃO DE EVENTOS DE INTERFACE
+// ==========================================================================
+
+function initPhase18UI() {
+  // Karaokê Eventos
+  if (DOM.btnPlayerLyrics) {
+    DOM.btnPlayerLyrics.addEventListener('click', () => openKaraokeModal());
+  }
+  if (DOM.btnCloseKaraokeModal) {
+    DOM.btnCloseKaraokeModal.addEventListener('click', closeKaraokeModal);
+  }
+  if (DOM.btnKaraokeModeSynced) {
+    DOM.btnKaraokeModeSynced.addEventListener('click', () => setKaraokeMode('synced'));
+  }
+  if (DOM.btnKaraokeModePlain) {
+    DOM.btnKaraokeModePlain.addEventListener('click', () => setKaraokeMode('plain'));
+  }
+  if (DOM.btnCopyKaraokeLyrics) {
+    DOM.btnCopyKaraokeLyrics.addEventListener('click', copyKaraokeLyrics);
+  }
+  if (DOM.karaokeModal) {
+    DOM.karaokeModal.addEventListener('click', (e) => {
+      if (e.target === DOM.karaokeModal) closeKaraokeModal();
+    });
+  }
+
+  // Fila de Reprodução Eventos
+  if (DOM.btnPlayQueue) {
+    DOM.btnPlayQueue.addEventListener('click', openPlayQueueModal);
+  }
+  if (DOM.btnClosePlayQueueModal) {
+    DOM.btnClosePlayQueueModal.addEventListener('click', closePlayQueueModal);
+  }
+  if (DOM.btnClearQueueBtn) {
+    DOM.btnClearQueueBtn.addEventListener('click', clearPlayQueue);
+  }
+  if (DOM.playQueueModal) {
+    DOM.playQueueModal.addEventListener('click', (e) => {
+      if (e.target === DOM.playQueueModal) closePlayQueueModal();
+    });
+  }
+
+  // Sleep Timer Eventos
+  if (DOM.btnSleepTimer) {
+    DOM.btnSleepTimer.addEventListener('click', openSleepTimerModal);
+  }
+  if (DOM.btnCloseSleepTimerModal) {
+    DOM.btnCloseSleepTimerModal.addEventListener('click', closeSleepTimerModal);
+  }
+  if (DOM.btnCancelSleepTimer) {
+    DOM.btnCancelSleepTimer.addEventListener('click', cancelSleepTimer);
+  }
+  if (DOM.sleepTimerModal) {
+    DOM.sleepTimerModal.addEventListener('click', (e) => {
+      if (e.target === DOM.sleepTimerModal) closeSleepTimerModal();
+    });
+  }
+
+  // Presets do Sleep Timer
+  document.querySelectorAll('.sleep-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const minAttr = btn.getAttribute('data-minutes');
+      if (minAttr === 'end_of_track') {
+        startSleepTimer(0, 'end_of_track');
+      } else {
+        const mins = parseInt(minAttr, 10);
+        if (!isNaN(mins)) startSleepTimer(mins, 'minutes');
+      }
+    });
+  });
+
+  // Minutos Personalizados do Sleep Timer
+  if (DOM.btnApplyCustomSleepTimer && DOM.sleepCustomMinutes) {
+    DOM.btnApplyCustomSleepTimer.addEventListener('click', () => {
+      const val = parseInt(DOM.sleepCustomMinutes.value, 10);
+      if (val && val > 0) {
+        startSleepTimer(val, 'minutes');
+      } else {
+        showToast('Aviso', 'Digite um valor válido em minutos.', 'warning');
+      }
+    });
   }
 }
 

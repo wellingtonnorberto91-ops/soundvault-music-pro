@@ -478,16 +478,46 @@ router.get('/downloads/info/:fileName?', async (req, res) => {
 });
 
 /**
- * GET /api/downloads/lyrics/:fileName (ou query param ?fileName=...)
- * Retorna a letra completa da música salva
+ * GET /api/music/lyrics
+ * Consulta universal de letras (com suporte a letras sincronizadas .LRC)
+ * Query params: artist, title, fileName
+ */
+router.get('/music/lyrics', async (req, res) => {
+  try {
+    const { artist, title, fileName } = req.query;
+    if (!artist && !title && !fileName) {
+      return res.status(400).json({ success: false, error: 'Forneça "artist" e "title" ou "fileName".' });
+    }
+    const lyricsData = await downloadService.getTrackLyrics({
+      artist: artist ? decodeURIComponent(artist) : undefined,
+      title: title ? decodeURIComponent(title) : undefined,
+      fileName: fileName ? decodeURIComponent(fileName) : undefined
+    });
+    res.json({ success: true, data: lyricsData });
+  } catch (error) {
+    console.error('Erro na rota /api/music/lyrics:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/downloads/lyrics/:fileName (ou query param ?fileName=... ou ?artist=...&title=...)
+ * Retorna a letra completa da música salva ou em reprodução
  */
 router.get('/downloads/lyrics/:fileName?', async (req, res) => {
   try {
     const fileName = req.params.fileName || req.query.fileName || req.query.file;
-    if (!fileName) {
-      return res.status(400).json({ success: false, error: 'O parâmetro "fileName" é obrigatório.' });
+    const { artist, title } = req.query;
+
+    if (!fileName && (!artist || !title)) {
+      return res.status(400).json({ success: false, error: 'O parâmetro "fileName" ou "artist" e "title" é obrigatório.' });
     }
-    const lyricsData = await downloadService.getTrackLyrics(decodeURIComponent(fileName));
+
+    const lyricsData = await downloadService.getTrackLyrics({
+      fileName: fileName ? decodeURIComponent(fileName) : undefined,
+      artist: artist ? decodeURIComponent(artist) : undefined,
+      title: title ? decodeURIComponent(title) : undefined
+    });
     res.json({ success: true, data: lyricsData });
   } catch (error) {
     console.error('Erro na rota /api/downloads/lyrics:', error);

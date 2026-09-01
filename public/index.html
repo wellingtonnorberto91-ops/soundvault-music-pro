@@ -753,8 +753,24 @@
           </div>
         </div>
 
-        <!-- Controles de Volume, Equalizador e Download da Faixa Atual -->
+        <!-- Controles de Volume, Letras/Karaokê, Fila, Sleep Timer, Equalizador e Download -->
         <div class="player-actions-right">
+          <button class="btn-player-action-icon" id="btnPlayerLyrics" title="Abrir Modo Karaokê & Letras Sincronizadas (L)">
+            <i data-lucide="mic-2"></i>
+            <span class="desktop-only">Letras</span>
+          </button>
+
+          <button class="btn-player-action-icon" id="btnPlayQueue" title="Abrir Fila de Reprodução (Q)">
+            <i data-lucide="list-ordered"></i>
+            <span class="desktop-only">Fila</span>
+            <span class="player-icon-badge" id="playerQueueCountBadge" style="display: none;">0</span>
+          </button>
+
+          <button class="btn-player-action-icon" id="btnSleepTimer" title="Temporizador para Dormir (Sleep Timer) (T)">
+            <i data-lucide="moon" id="sleepTimerIcon"></i>
+            <span class="sleep-active-badge" id="playerSleepTimerBadge" style="display: none;"></span>
+          </button>
+
           <button class="btn-player-eq" id="btnOpenEqualizer" title="Abrir Equalizador Gráfico de 10 Bandas & Efeitos">
             <i data-lucide="sliders-horizontal"></i>
             <span class="desktop-only">Equalizador</span>
@@ -766,7 +782,7 @@
           </button>
           
           <div class="volume-container">
-            <button class="player-btn" id="playerVolumeBtn" title="Mudo/Volume">
+            <button class="player-btn" id="playerVolumeBtn" title="Mudo/Volume (M)">
               <i data-lucide="volume-2" id="volumeIcon"></i>
             </button>
             <input type="range" min="0" max="1" step="0.01" value="0.85" class="volume-slider" id="playerVolumeSlider">
@@ -1239,6 +1255,214 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Modal do Modo Karaokê & Letras Sincronizadas (.LRC) -->
+    <div class="modal-backdrop karaoke-modal-backdrop" id="karaokeModal" style="display: none;">
+      <div class="modal-card karaoke-modal-card">
+        
+        <!-- Fundo de Blur com a Capa do Álbum Atual -->
+        <div class="karaoke-bg-blur" id="karaokeBgBlur"></div>
+        <div class="karaoke-bg-overlay"></div>
+
+        <!-- Cabeçalho do Karaokê -->
+        <div class="karaoke-header">
+          <div class="karaoke-track-summary">
+            <img src="" alt="Capa" class="karaoke-cover-thumb" id="karaokeCoverThumb">
+            <div class="karaoke-text-meta">
+              <h3 class="karaoke-title" id="karaokeTrackTitle">Nome da Música</h3>
+              <p class="karaoke-artist" id="karaokeTrackArtist">Artista</p>
+            </div>
+          </div>
+
+          <div class="karaoke-mode-switcher">
+            <button type="button" class="btn-karaoke-tab active" id="btnKaraokeModeSynced" title="Modo Karaokê com destaque em tempo real">
+              <i data-lucide="mic-2"></i>
+              <span>Karaokê Sincronizado</span>
+            </button>
+            <button type="button" class="btn-karaoke-tab" id="btnKaraokeModePlain" title="Visualizar letra completa em texto">
+              <i data-lucide="file-text"></i>
+              <span>Texto Completo</span>
+            </button>
+          </div>
+
+          <div class="karaoke-header-actions">
+            <button type="button" class="btn-karaoke-action" id="btnCopyKaraokeLyrics" title="Copiar Letra">
+              <i data-lucide="copy"></i>
+            </button>
+            <button class="btn-modal-close" id="btnCloseKaraokeModal" title="Fechar Modo Karaokê">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Corpo do Karaokê -->
+        <div class="karaoke-body" id="karaokeBody">
+          
+          <!-- Loading das Letras -->
+          <div class="karaoke-loading" id="karaokeLoading" style="display: none;">
+            <div class="karaoke-spinner"></div>
+            <p>Carregando letra sincronizada oficial...</p>
+          </div>
+
+          <!-- Mensagem de Não Encontrada -->
+          <div class="karaoke-empty" id="karaokeEmpty" style="display: none;">
+            <i data-lucide="music-4"></i>
+            <p id="karaokeEmptyMessage">Letra não disponível para esta faixa no momento.</p>
+          </div>
+
+          <!-- Container de Letras Sincronizadas do Karaokê -->
+          <div class="karaoke-synced-container" id="karaokeSyncedContainer">
+            <div class="karaoke-lyrics-list" id="karaokeLyricsList">
+              <!-- Renderizado dinamicamente com spans e data-time -->
+            </div>
+          </div>
+
+          <!-- Modo Texto Completo Estático -->
+          <div class="karaoke-plain-container" id="karaokePlainContainer" style="display: none;">
+            <pre class="karaoke-plain-text" id="karaokePlainText"></pre>
+          </div>
+
+        </div>
+
+        <!-- Rodapé do Karaokê -->
+        <div class="karaoke-footer">
+          <div class="karaoke-footer-info">
+            <span class="karaoke-status-tag" id="karaokeStatusTag">
+              <i data-lucide="sparkles"></i> Letra Sincronizada em Tempo Real
+            </span>
+            <span class="karaoke-hint"><i data-lucide="mouse-pointer-click"></i> Clique em qualquer verso para saltar a música para aquele ponto</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Modal da Fila de Reprodução ("Up Next") -->
+    <div class="modal-backdrop" id="playQueueModal" style="display: none;">
+      <div class="modal-card play-queue-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="list-ordered"></i>
+            <span>Fila de Reprodução (Up Next)</span>
+          </div>
+          <button class="btn-modal-close" id="btnClosePlayQueueModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body play-queue-body">
+          
+          <!-- Faixa em Reprodução Atual -->
+          <div class="queue-current-section">
+            <span class="queue-section-label"><i data-lucide="volume-2"></i> Tocando Agora:</span>
+            <div class="queue-current-card" id="queueCurrentCard">
+              <img src="" alt="Capa" class="queue-item-cover" id="queueCurrentCover">
+              <div class="queue-item-info">
+                <h4 class="queue-item-title" id="queueCurrentTitle">Nenhuma música tocando</h4>
+                <p class="queue-item-artist" id="queueCurrentArtist">-</p>
+              </div>
+              <div class="queue-playing-indicator">
+                <div class="playing-eq-bars">
+                  <span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Próximas Faixas da Fila -->
+          <div class="queue-upcoming-section">
+            <div class="queue-upcoming-header">
+              <span class="queue-section-label">A Seguir na Fila (<span id="queueUpcomingCount">0</span>):</span>
+              <button type="button" class="btn-queue-clear" id="btnClearQueueBtn" title="Limpar toda a fila">
+                <i data-lucide="trash-2"></i>
+                <span>Limpar Fila</span>
+              </button>
+            </div>
+
+            <div class="queue-list" id="queueUpcomingList">
+              <!-- Renderizado dinamicamente via JS -->
+            </div>
+
+            <div class="queue-empty-state" id="queueEmptyState" style="display: none;">
+              <i data-lucide="music-4"></i>
+              <p>Sua fila de reprodução está vazia.</p>
+              <span>Adicione músicas com "Tocar a Seguir" nas buscas e playlists.</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal do Temporizador Inteligente (Sleep Timer) -->
+    <div class="modal-backdrop" id="sleepTimerModal" style="display: none;">
+      <div class="modal-card sleep-timer-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="moon"></i>
+            <span>Temporizador para Dormir (Sleep Timer)</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseSleepTimerModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body sleep-timer-body">
+          <p class="sleep-timer-desc">A reprodução de áudio será pausada suavemente com redução gradual de volume (fade-out) nos últimos 30 segundos.</p>
+
+          <!-- Status Atual se Timer Ativo -->
+          <div class="sleep-active-status" id="sleepActiveStatus" style="display: none;">
+            <div class="sleep-active-icon">
+              <i data-lucide="clock"></i>
+            </div>
+            <div class="sleep-active-info">
+              <span class="sleep-active-label">Temporizador em Andamento:</span>
+              <span class="sleep-countdown-text" id="sleepCountdownText">30:00 restantes</span>
+            </div>
+            <button type="button" class="btn-cancel-sleep" id="btnCancelSleepTimer">Desativar</button>
+          </div>
+
+          <!-- Presets de Tempo -->
+          <div class="sleep-presets-grid">
+            <button type="button" class="sleep-preset-btn" data-minutes="15">
+              <i data-lucide="timer"></i>
+              <span class="sleep-btn-time">15 min</span>
+              <span class="sleep-btn-desc">Soneca rápida</span>
+            </button>
+            <button type="button" class="sleep-preset-btn" data-minutes="30">
+              <i data-lucide="timer"></i>
+              <span class="sleep-btn-time">30 min</span>
+              <span class="sleep-btn-desc">Recomendado</span>
+            </button>
+            <button type="button" class="sleep-preset-btn" data-minutes="45">
+              <i data-lucide="timer"></i>
+              <span class="sleep-btn-time">45 min</span>
+              <span class="sleep-btn-desc">Álbum médio</span>
+            </button>
+            <button type="button" class="sleep-preset-btn" data-minutes="60">
+              <i data-lucide="timer"></i>
+              <span class="sleep-btn-time">60 min</span>
+              <span class="sleep-btn-desc">1 hora</span>
+            </button>
+            <button type="button" class="sleep-preset-btn" data-minutes="end_of_track">
+              <i data-lucide="disc"></i>
+              <span class="sleep-btn-time">Fim da Música</span>
+              <span class="sleep-btn-desc">Ao terminar faixa atual</span>
+            </button>
+          </div>
+
+          <!-- Opção de Minutos Personalizados -->
+          <div class="sleep-custom-row">
+            <label class="form-label" for="sleepCustomMinutes">Tempo Personalizado (Minutos):</label>
+            <div class="sleep-custom-input-group">
+              <input type="number" id="sleepCustomMinutes" class="form-input" min="1" max="360" placeholder="Ex: 20">
+              <button type="button" class="btn-primary-action" id="btnApplyCustomSleepTimer">Iniciar</button>
+            </div>
+          </div>
+
+        </div>
       </div>
     </div>
 

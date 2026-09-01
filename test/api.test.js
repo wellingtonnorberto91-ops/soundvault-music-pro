@@ -402,6 +402,56 @@ https://example.com/pinkfloyd.mp3`;
     assert(typeof albumData.tracks[0].duration === 'number', 'Faixa deve conter duração em segundos');
   });
 
+  // 21. Teste de Busca de Letras Sincronizadas por Artista e Título (.LRC)
+  await test('21. Busca de Letras Oficiais e Sincronizadas por Artista/Título', async () => {
+    const lyricsResult = await downloadService.getTrackLyrics({
+      artist: 'Queen',
+      title: 'Bohemian Rhapsody'
+    });
+
+    assert(lyricsResult.artist, 'Deve conter nome do artista');
+    assert(lyricsResult.title, 'Deve conter título da música');
+    assert(typeof lyricsResult.hasSynced === 'boolean', 'Deve conter flag hasSynced');
+    if (lyricsResult.success && lyricsResult.syncedLyrics) {
+      assert(lyricsResult.syncedLyrics.includes('['), 'Letras sincronizadas devem conter timestamps [mm:ss]');
+    }
+  });
+
+  // 22. Teste de Parser de Timestamps LRC
+  await test('22. Parser e Validação de Timestamps LRC para Modo Karaokê', async () => {
+    const sampleLrc = `[00:10.50] Is this the real life?
+[00:14.20] Is this just fantasy?
+[00:19.80] Caught in a landslide`;
+
+    function parseLrc(lrcText) {
+      if (!lrcText) return [];
+      const lines = lrcText.split('\n');
+      const result = [];
+      const timeRegex = /\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]/g;
+
+      for (const line of lines) {
+        const matches = [...line.matchAll(timeRegex)];
+        const text = line.replace(timeRegex, '').trim();
+        if (matches.length > 0 && text) {
+          for (const match of matches) {
+            const mins = parseInt(match[1], 10);
+            const secs = parseInt(match[2], 10);
+            const ms = match[3] ? (match[3].length === 2 ? parseInt(match[3], 10) * 10 : parseInt(match[3], 10)) : 0;
+            const time = mins * 60 + secs + ms / 1000;
+            result.push({ time, text });
+          }
+        }
+      }
+      return result.sort((a, b) => a.time - b.time);
+    }
+
+    const parsed = parseLrc(sampleLrc);
+    assert.strictEqual(parsed.length, 3, 'Deve extrair 3 linhas com timestamp');
+    assert.strictEqual(parsed[0].text, 'Is this the real life?');
+    assert.strictEqual(Math.round(parsed[0].time * 100) / 100, 10.5);
+    assert.strictEqual(Math.round(parsed[1].time * 100) / 100, 14.2);
+  });
+
   console.log('\n====================================================');
   console.log(`📊  Resultados: ${passed} passaram, ${failed} falharam.`);
   console.log('====================================================\n');

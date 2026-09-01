@@ -640,17 +640,47 @@ async function getTrackEnrichedInfo(fileName) {
 }
 
 /**
- * Busca a letra completa de uma música baixada
- * @param {string} fileName 
+ * Higieniza o título ou nome do artista para busca de letras
+ */
+function cleanTitleForSearch(str) {
+  if (!str) return '';
+  return str
+    .replace(/\(.*?\)|\[.*?\]/g, '') // remove (Remastered...), [Official Video]
+    .replace(/feat\..*|ft\..*|prod\..*/gi, '')
+    .replace(/320kbps|hd|official|audio|video|lyrics|remaster(ed)?/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Busca a letra completa e sincronizada (.LRC) de uma música (local ou por artista/título)
+ * @param {string|object} target Nome do arquivo ou objeto com { artist, title, fileName }
+ * @param {string} [optArtist] Nome do artista (opcional)
+ * @param {string} [optTitle] Título da música (opcional)
  * @returns {Promise<object>}
  */
-async function getTrackLyrics(fileName) {
-  ensureMusicFolderExists();
-  const safeName = path.basename(fileName);
-  const baseName = safeName.replace(/\.mp3$/i, '');
-  const parts = baseName.split(' - ');
-  const rawArtist = parts.length > 1 ? parts[0].trim() : 'Artista';
-  const rawTitle = parts.length > 1 ? parts.slice(1).join(' - ').trim() : baseName;
+async function getTrackLyrics(target, optArtist, optTitle) {
+  let rawArtist = '';
+  let rawTitle = '';
+  let safeName = '';
+
+  if (typeof target === 'object' && target !== null) {
+    rawArtist = target.artist || '';
+    rawTitle = target.title || '';
+    safeName = target.fileName || `${rawArtist} - ${rawTitle}.mp3`;
+  } else if (typeof target === 'string') {
+    if (optArtist && optTitle) {
+      rawArtist = optArtist;
+      rawTitle = optTitle;
+      safeName = target;
+    } else {
+      safeName = path.basename(target);
+      const baseName = safeName.replace(/\.mp3$/i, '');
+      const parts = baseName.split(' - ');
+      rawArtist = parts.length > 1 ? parts[0].trim() : 'Artista';
+      rawTitle = parts.length > 1 ? parts.slice(1).join(' - ').trim() : baseName;
+    }
+  }
 
   const cleanArtist = cleanTitleForSearch(rawArtist);
   const cleanTitle = cleanTitleForSearch(rawTitle);
@@ -671,6 +701,27 @@ async function getTrackLyrics(fileName) {
           hasSynced: !!data.syncedLyrics,
           source: 'LRCLib Oficial'
         };
+      }
+    }
+
+    // 1.1 Tenta busca por query geral no LRCLIB se o endpoint direto não encontrar
+    const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanArtist} ${cleanTitle}`)}`;
+    const searchRes = await fetch(searchUrl, { headers: { 'User-Agent': 'SoundVault Music App v1.0' } });
+    if (searchRes.ok) {
+      const searchData = await searchRes.json();
+      if (Array.isArray(searchData) && searchData.length > 0) {
+        const item = searchData.find(i => i.syncedLyrics || i.plainLyrics) || searchData[0];
+        if (item && (item.syncedLyrics || item.plainLyrics)) {
+          return {
+            success: true,
+            title: item.trackName || rawTitle,
+            artist: item.artistName || rawArtist,
+            lyrics: item.plainLyrics || item.syncedLyrics,
+            syncedLyrics: item.syncedLyrics || null,
+            hasSynced: !!item.syncedLyrics,
+            source: 'LRCLib Oficial'
+          };
+        }
       }
     }
   } catch (err) {
@@ -704,6 +755,8 @@ async function getTrackLyrics(fileName) {
     title: rawTitle,
     artist: rawArtist,
     lyrics: null,
+    syncedLyrics: null,
+    hasSynced: false,
     message: `Letra não encontrada automaticamente para "${rawArtist} - ${rawTitle}". Você pode pesquisar o nome da faixa na web.`
   };
 }
