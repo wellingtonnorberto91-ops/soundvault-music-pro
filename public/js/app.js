@@ -599,6 +599,19 @@ function setupEventListeners() {
     });
   }
 
+  // Vincula cards de gênero pré-renderizados
+  document.querySelectorAll('.genre-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.genre-card').forEach(c => c.classList.remove('active-genre'));
+      card.classList.add('active-genre');
+      const gId = parseInt(card.getAttribute('data-id'), 10) || 152;
+      const gName = card.getAttribute('data-name') || 'Rock & Heavy Metal';
+      AppState.activeGenreId = gId;
+      AppState.activeGenreName = gName;
+      loadArtistsByGenre(gId, gName);
+    });
+  });
+
   // Voltar para Gêneros
   if (DOM.btnBackToGenres) {
     DOM.btnBackToGenres.addEventListener('click', () => {

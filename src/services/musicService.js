@@ -139,44 +139,26 @@ function normalizeYouTubeTrack(video) {
   };
 }
 
+const DEFAULT_GENRES = [
+  { id: 0, name: 'Todos os Estilos', picture: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80', color: '#8b5cf6' },
+  { id: 132, name: 'Pop', picture: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&q=80', color: '#ec4899' },
+  { id: 152, name: 'Rock & Heavy Metal', picture: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=500&q=80', color: '#ef4444' },
+  { id: 80, name: 'Sertanejo', picture: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500&q=80', color: '#f59e0b' },
+  { id: 78, name: 'MPB', picture: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=500&q=80', color: '#10b981' },
+  { id: 472, name: 'Rap / Hip-Hop', picture: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=500&q=80', color: '#06b6d4' },
+  { id: 113, name: 'Eletrônica / Dance', picture: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500&q=80', color: '#3b82f6' },
+  { id: 129, name: 'Jazz & Blues', picture: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=500&q=80', color: '#d97706' },
+  { id: 165, name: 'R&B / Soul', picture: 'https://images.unsplash.com/photo-1445985543470-41fba5c3144a?w=500&q=80', color: '#a855f7' },
+  { id: 144, name: 'Reggae', picture: 'https://images.unsplash.com/photo-1520523839898-507125cd53c1?w=500&q=80', color: '#84cc16' },
+  { id: 98, name: 'Música Clássica', picture: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?w=500&q=80', color: '#64748b' }
+];
+let cachedGenres = DEFAULT_GENRES;
+
 /**
- * Obtém a lista de gêneros musicais populares com imagens e IDs
+ * Obtém a lista de gêneros musicais populares com imagens e IDs (Instantâneo)
  */
 async function getGenres() {
-  const defaultGenres = [
-    { id: 0, name: 'Todos os Estilos', picture: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80', color: '#8b5cf6' },
-    { id: 132, name: 'Pop', picture: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=500&q=80', color: '#ec4899' },
-    { id: 152, name: 'Rock & Heavy Metal', picture: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=500&q=80', color: '#ef4444' },
-    { id: 80, name: 'Sertanejo', picture: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500&q=80', color: '#f59e0b' },
-    { id: 78, name: 'MPB', picture: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=500&q=80', color: '#10b981' },
-    { id: 472, name: 'Rap / Hip-Hop', picture: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=500&q=80', color: '#06b6d4' },
-    { id: 113, name: 'Eletrônica / Dance', picture: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500&q=80', color: '#3b82f6' },
-    { id: 129, name: 'Jazz & Blues', picture: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=500&q=80', color: '#d97706' },
-    { id: 165, name: 'R&B / Soul', picture: 'https://images.unsplash.com/photo-1445985543470-41fba5c3144a?w=500&q=80', color: '#a855f7' },
-    { id: 144, name: 'Reggae', picture: 'https://images.unsplash.com/photo-1520523839898-507125cd53c1?w=500&q=80', color: '#84cc16' },
-    { id: 98, name: 'Música Clássica', picture: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?w=500&q=80', color: '#64748b' }
-  ];
-
-  try {
-    const response = await fetch('https://api.deezer.com/genre');
-    if (!response.ok) return defaultGenres;
-    const data = await response.json();
-    
-    if (data && data.data && data.data.length > 0) {
-      return defaultGenres.map(dg => {
-        const found = data.data.find(g => g.id === dg.id || g.name.toLowerCase() === dg.name.toLowerCase());
-        if (found && found.picture_medium) {
-          return { ...dg, picture: found.picture_big || found.picture_medium };
-        }
-        return dg;
-      });
-    }
-
-    return defaultGenres;
-  } catch (error) {
-    console.error('Erro ao buscar gêneros:', error.message);
-    return defaultGenres;
-  }
+  return cachedGenres;
 }
 
 // Catálogo curado, autêntico e expandido de grandes artistas por gênero musical
@@ -427,7 +409,7 @@ async function getArtistsByGenre(genreId) {
   }
 
   const artists = [];
-  const batchSize = 6;
+  const batchSize = 25;
   for (let i = 0; i < artistNames.length; i += batchSize) {
     const batch = artistNames.slice(i, i + batchSize);
     const batchResults = await Promise.all(batch.map(name => fetchIndividualArtistProfile(name)));
