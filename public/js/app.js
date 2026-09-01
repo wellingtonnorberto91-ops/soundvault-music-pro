@@ -426,8 +426,12 @@ document.addEventListener('DOMContentLoaded', () => {
 // ==========================================================================
 function setupEventListeners() {
   // Navegação entre Abas
-  DOM.navDiscoverBtn.addEventListener('click', () => switchView('discover'));
-  DOM.navDownloadsBtn.addEventListener('click', () => switchView('downloads'));
+  if (DOM.navDiscoverBtn) {
+    DOM.navDiscoverBtn.addEventListener('click', () => switchView('discover'));
+  }
+  if (DOM.navDownloadsBtn) {
+    DOM.navDownloadsBtn.addEventListener('click', () => switchView('downloads'));
+  }
   if (DOM.navPlaylistsBtn) {
     DOM.navPlaylistsBtn.addEventListener('click', () => switchView('playlists'));
   }
@@ -437,18 +441,28 @@ function setupEventListeners() {
   if (DOM.btnRefreshMetrics) {
     DOM.btnRefreshMetrics.addEventListener('click', loadUserProfileMetrics);
   }
-  DOM.goToDiscoverBtn.addEventListener('click', () => switchView('discover'));
-  DOM.logoBtn.addEventListener('click', () => {
-    switchView('discover');
-    setSearchMode('unified');
-    showGenresView();
-    loadArtistsByGenre(152, 'Rock');
-  });
+  if (DOM.goToDiscoverBtn) {
+    DOM.goToDiscoverBtn.addEventListener('click', () => switchView('discover'));
+  }
+  if (DOM.logoBtn) {
+    DOM.logoBtn.addEventListener('click', () => {
+      switchView('discover');
+      setSearchMode('unified');
+      showGenresView();
+      loadArtistsByGenre(152, 'Rock');
+    });
+  }
 
   // Ações de Biblioteca & Pasta
-  DOM.openFolderQuickBtn.addEventListener('click', openFolderOnPC);
-  DOM.openFolderActionBtn.addEventListener('click', openFolderOnPC);
-  DOM.refreshDownloadsBtn.addEventListener('click', loadDownloadedTracksList);
+  if (DOM.openFolderQuickBtn) {
+    DOM.openFolderQuickBtn.addEventListener('click', openFolderOnPC);
+  }
+  if (DOM.openFolderActionBtn) {
+    DOM.openFolderActionBtn.addEventListener('click', openFolderOnPC);
+  }
+  if (DOM.refreshDownloadsBtn) {
+    DOM.refreshDownloadsBtn.addEventListener('click', loadDownloadedTracksList);
+  }
   setupDownloadsSearchAndFilters();
   
   if (DOM.verifyIntegrityBtn) {
@@ -609,18 +623,28 @@ function setupEventListeners() {
   });
 
   // Formulário de Busca
-  DOM.searchForm.addEventListener('submit', handleSearchSubmit);
+  if (DOM.searchForm) {
+    DOM.searchForm.addEventListener('submit', handleSearchSubmit);
+  }
 
   // Input de Busca
-  DOM.searchInput.addEventListener('input', (e) => {
-    DOM.clearInputBtn.style.display = e.target.value.trim() ? 'flex' : 'none';
-  });
+  if (DOM.searchInput) {
+    DOM.searchInput.addEventListener('input', (e) => {
+      if (DOM.clearInputBtn) {
+        DOM.clearInputBtn.style.display = e.target.value.trim() ? 'flex' : 'none';
+      }
+    });
+  }
 
-  DOM.clearInputBtn.addEventListener('click', () => {
-    DOM.searchInput.value = '';
-    DOM.clearInputBtn.style.display = 'none';
-    DOM.searchInput.focus();
-  });
+  if (DOM.clearInputBtn) {
+    DOM.clearInputBtn.addEventListener('click', () => {
+      if (DOM.searchInput) {
+        DOM.searchInput.value = '';
+        DOM.searchInput.focus();
+      }
+      DOM.clearInputBtn.style.display = 'none';
+    });
+  }
 
   // Chips de Sugestão de Artistas e Músicas
   DOM.suggestionChips.forEach(chip => {
@@ -835,25 +859,32 @@ async function searchAndShowArtists(query) {
  * Carrega a lista de estilos/gêneros musicais
  */
 async function loadGenres() {
+  if (!DOM.genresGrid) return;
   try {
     const res = await fetch('/api/genres');
     const json = await res.json();
 
-    if (json.success && Array.isArray(json.data)) {
+    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
       renderGenresGrid(json.data);
+    } else {
+      DOM.genresGrid.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: var(--text-muted);">Estilos musicais carregados.</p>`;
     }
   } catch (error) {
     console.error('Erro ao carregar gêneros:', error);
+    if (DOM.genresGrid) {
+      DOM.genresGrid.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: var(--text-muted);"><button class="btn-refresh-downloads" onclick="loadGenres()">Tentar novamente</button></p>`;
+    }
   }
 }
 
 function renderGenresGrid(genres) {
+  if (!DOM.genresGrid) return;
   DOM.genresGrid.innerHTML = '';
 
   genres.forEach(genre => {
     const card = document.createElement('div');
     card.className = `genre-card ${genre.id === AppState.activeGenreId ? 'active-genre' : ''}`;
-    card.style.backgroundImage = `url('${genre.picture}')`;
+    if (genre.picture) card.style.backgroundImage = `url('${genre.picture}')`;
     card.setAttribute('data-id', genre.id);
     card.setAttribute('data-name', genre.name);
 
@@ -869,7 +900,6 @@ function renderGenresGrid(genres) {
       AppState.activeGenreId = genre.id;
       AppState.activeGenreName = genre.name;
       
-      // Ao selecionar o gênero: lista todos os artistas autênticos daquele gênero
       loadArtistsByGenre(genre.id, genre.name);
     });
 
@@ -1343,17 +1373,18 @@ function showEmpty() {
 // ==========================================================================
 function setupAudioPlayer() {
   const audio = DOM.audioElement;
+  if (!audio) return;
 
-  DOM.playerPlayPauseBtn.addEventListener('click', togglePlayPause);
-  DOM.playerNextBtn.addEventListener('click', playNextTrack);
-  DOM.playerPrevBtn.addEventListener('click', playPrevTrack);
+  if (DOM.playerPlayPauseBtn) DOM.playerPlayPauseBtn.addEventListener('click', togglePlayPause);
+  if (DOM.playerNextBtn) DOM.playerNextBtn.addEventListener('click', playNextTrack);
+  if (DOM.playerPrevBtn) DOM.playerPrevBtn.addEventListener('click', playPrevTrack);
 
   audio.addEventListener('timeupdate', () => {
     if (!isNaN(audio.duration) && audio.duration > 0) {
       const progressPercent = (audio.currentTime / audio.duration) * 100;
-      DOM.playerProgressBarFill.style.width = `${progressPercent}%`;
-      DOM.playerCurrentTime.textContent = formatTime(audio.currentTime);
-      DOM.playerTotalTime.textContent = formatTime(audio.duration);
+      if (DOM.playerProgressBarFill) DOM.playerProgressBarFill.style.width = `${progressPercent}%`;
+      if (DOM.playerCurrentTime) DOM.playerCurrentTime.textContent = formatTime(audio.currentTime);
+      if (DOM.playerTotalTime) DOM.playerTotalTime.textContent = formatTime(audio.duration);
 
       // Sincroniza linha do Karaokê em tempo real
       if (AppState.karaoke.isOpen) {
@@ -1383,52 +1414,60 @@ function setupAudioPlayer() {
     playNextTrack();
   });
 
-  DOM.playerProgressBarContainer.addEventListener('click', (e) => {
-    if (!audio.duration) return;
-    const rect = DOM.playerProgressBarContainer.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const width = rect.width;
-    const seekTime = (clickX / width) * audio.duration;
-    audio.currentTime = seekTime;
-  });
+  if (DOM.playerProgressBarContainer) {
+    DOM.playerProgressBarContainer.addEventListener('click', (e) => {
+      if (!audio.duration) return;
+      const rect = DOM.playerProgressBarContainer.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const width = rect.width;
+      const seekTime = (clickX / width) * audio.duration;
+      audio.currentTime = seekTime;
+    });
+  }
 
-  DOM.playerVolumeSlider.addEventListener('input', (e) => {
-    audio.volume = parseFloat(e.target.value);
-    updateVolumeIcon(audio.volume);
-  });
+  if (DOM.playerVolumeSlider) {
+    DOM.playerVolumeSlider.addEventListener('input', (e) => {
+      audio.volume = parseFloat(e.target.value);
+      updateVolumeIcon(audio.volume);
+    });
+  }
 
-  DOM.playerVolumeBtn.addEventListener('click', () => {
-    if (audio.volume > 0) {
-      audio.dataset.prevVolume = audio.volume;
-      audio.volume = 0;
-      DOM.playerVolumeSlider.value = 0;
-    } else {
-      const prev = parseFloat(audio.dataset.prevVolume) || 0.8;
-      audio.volume = prev;
-      DOM.playerVolumeSlider.value = prev;
-    }
-    updateVolumeIcon(audio.volume);
-  });
+  if (DOM.playerVolumeBtn) {
+    DOM.playerVolumeBtn.addEventListener('click', () => {
+      if (audio.volume > 0) {
+        audio.dataset.prevVolume = audio.volume;
+        audio.volume = 0;
+        if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = 0;
+      } else {
+        const prev = parseFloat(audio.dataset.prevVolume) || 0.8;
+        audio.volume = prev;
+        if (DOM.playerVolumeSlider) DOM.playerVolumeSlider.value = prev;
+      }
+      updateVolumeIcon(audio.volume);
+    });
+  }
 
-  DOM.playerDownloadBtn.addEventListener('click', () => {
-    if (AppState.currentTrack) {
-      startAutoDownload(AppState.currentTrack);
-    } else {
-      showToast('Aviso', 'Selecione uma música para baixar.', 'error');
-    }
-  });
+  if (DOM.playerDownloadBtn) {
+    DOM.playerDownloadBtn.addEventListener('click', () => {
+      if (AppState.currentTrack) {
+        startAutoDownload(AppState.currentTrack);
+      } else {
+        showToast('Aviso', 'Selecione uma música para baixar.', 'error');
+      }
+    });
+  }
 
   audio.addEventListener('play', () => {
     AppState.isPlaying = true;
-    DOM.playerBar.classList.add('is-playing');
-    setElementIcon(DOM.playerPlayPauseBtn, 'pause');
+    if (DOM.playerBar) DOM.playerBar.classList.add('is-playing');
+    if (DOM.playerPlayPauseBtn) setElementIcon(DOM.playerPlayPauseBtn, 'pause');
     updatePlayingCardsUI();
   });
 
   audio.addEventListener('pause', () => {
     AppState.isPlaying = false;
-    DOM.playerBar.classList.remove('is-playing');
-    setElementIcon(DOM.playerPlayPauseBtn, 'play');
+    if (DOM.playerBar) DOM.playerBar.classList.remove('is-playing');
+    if (DOM.playerPlayPauseBtn) setElementIcon(DOM.playerPlayPauseBtn, 'play');
     updatePlayingCardsUI();
   });
 
@@ -1436,7 +1475,7 @@ function setupAudioPlayer() {
     console.error('Erro de reprodução de áudio:', e);
     showToast('Erro de Áudio', 'Não foi possível reproduzir esta faixa.', 'error');
     AppState.isPlaying = false;
-    DOM.playerBar.classList.remove('is-playing');
+    if (DOM.playerBar) DOM.playerBar.classList.remove('is-playing');
   });
 }
 
