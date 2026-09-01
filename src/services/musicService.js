@@ -293,23 +293,44 @@ async function fetchIndividualArtistProfile(artistName) {
 
   // Tenta Deezer
   try {
-    const res = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=5`);
+    const res = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=25`);
     if (res.ok) {
       const data = await res.json();
       if (data.data && data.data.length > 0) {
+        const rawTarget = artistName.toLowerCase().trim();
         const cleanTarget = cleanStringForMatch(artistName);
-        const match = data.data.find(a => cleanStringForMatch(a.name) === cleanTarget) || data.data[0];
+
+        // Prioridade 1: Match exato de nome (case-insensitive), ordenado por maior número de fãs (nb_fan)
+        const exactMatches = data.data.filter(a => a.name && a.name.trim().toLowerCase() === rawTarget);
+        let match = null;
+        if (exactMatches.length > 0) {
+          exactMatches.sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+          match = exactMatches[0];
+        } else {
+          // Prioridade 2: Match normalizado por cleanStringForMatch, ordenado por maior número de fãs
+          const normalizedMatches = data.data.filter(a => cleanStringForMatch(a.name) === cleanTarget);
+          if (normalizedMatches.length > 0) {
+            normalizedMatches.sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+            match = normalizedMatches[0];
+          } else {
+            // Prioridade 3: Artista com maior audiência do resultado
+            const sortedByFans = [...data.data].sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+            match = sortedByFans[0];
+          }
+        }
         
-        const profile = {
-          id: String(match.id),
-          name: match.name,
-          picture: match.picture_big || match.picture_medium || match.picture,
-          pictureMedium: match.picture_medium,
-          nbFan: match.nb_fan || 0,
-          link: match.link
-        };
-        individualArtistCache.set(cacheKey, profile);
-        return profile;
+        if (match) {
+          const profile = {
+            id: String(match.id),
+            name: match.name,
+            picture: match.picture_big || match.picture_medium || match.picture,
+            pictureMedium: match.picture_medium,
+            nbFan: match.nb_fan || 0,
+            link: match.link
+          };
+          individualArtistCache.set(cacheKey, profile);
+          return profile;
+        }
       }
     }
   } catch (_) {}
@@ -610,7 +631,7 @@ async function searchUnified(query, limit = 50) {
   // Executa simultaneamente em 5 endpoints paralelos (Deezer, iTunes, YouTube e Spotify):
   const [deezerTracksRes, deezerArtistRes, itunesRes, ytRes, spotifyTracksRes] = await Promise.allSettled([
     fetch(`https://api.deezer.com/search?q=${encodeURIComponent(cleanQuery)}&limit=${limit}`).then(r => r.json()),
-    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=5`).then(r => r.json()),
+    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=25`).then(r => r.json()),
     fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&entity=song&limit=${limit}&country=BR`).then(r => r.json()),
     ytSearch(cleanQuery),
     spotifyService.searchTracks(cleanQuery, limit)
@@ -689,7 +710,21 @@ async function searchUnified(query, limit = 50) {
 
   if (deezerArtistRes.status === 'fulfilled' && deezerArtistRes.value?.data?.length > 0) {
     const candidates = deezerArtistRes.value.data.slice();
-    const exactArtist = candidates.find(c => cleanStringForMatch(c.name) === queryClean);
+    const rawTarget = cleanQuery.toLowerCase().trim();
+
+    // Prioridade 1: Match exato de nome (case-insensitive) ordenado por maior audiência
+    const exactRaw = candidates.filter(c => c.name && c.name.trim().toLowerCase() === rawTarget);
+    let exactArtist = null;
+    if (exactRaw.length > 0) {
+      exactRaw.sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+      exactArtist = exactRaw[0];
+    } else {
+      const normalizedMatches = candidates.filter(c => cleanStringForMatch(c.name) === queryClean);
+      if (normalizedMatches.length > 0) {
+        normalizedMatches.sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+        exactArtist = normalizedMatches[0];
+      }
+    }
 
     if (exactArtist) {
       const fanCount = exactArtist.nb_fan || 0;
