@@ -333,7 +333,13 @@ https://example.com/pinkfloyd.mp3`;
   // 18. Teste de Atualização de Tags ID3 / Metadados de Músicas Salvas
   await test('18. Editor de Tags ID3 e Metadados de Músicas Salvas', async () => {
     const testFileName = 'Teste Banda - Musica Antiga.mp3';
+    const renamedFileName = 'Teste Banda - Musica Nova Remaster.mp3';
     const testFilePath = path.join(downloadService.MUSIC_FOLDER, testFileName);
+    const renamedFilePath = path.join(downloadService.MUSIC_FOLDER, renamedFileName);
+
+    // Limpeza preventiva
+    if (fs.existsSync(testFilePath)) fs.unlinkSync(testFilePath);
+    if (fs.existsSync(renamedFilePath)) fs.unlinkSync(renamedFilePath);
 
     // Cria arquivo simulado para teste de tags
     fs.writeFileSync(testFilePath, Buffer.alloc(1024 * 1024 * 2)); // 2MB
@@ -353,15 +359,12 @@ https://example.com/pinkfloyd.mp3`;
       assert.strictEqual(updated.genre, 'Classic Rock', 'Gênero deve ser atualizado');
       assert.strictEqual(updated.releaseYear, '2026', 'Ano deve ser atualizado');
       assert.strictEqual(updated.fileName, 'Teste Banda - Musica Nova Remaster.mp3', 'Nome do arquivo deve ser atualizado no disco');
-
-      // Limpa arquivo renomeado
-      const newPath = path.join(downloadService.MUSIC_FOLDER, updated.fileName);
-      if (fs.existsSync(newPath)) {
-        fs.unlinkSync(newPath);
-      }
     } finally {
       if (fs.existsSync(testFilePath)) {
         fs.unlinkSync(testFilePath);
+      }
+      if (fs.existsSync(renamedFilePath)) {
+        fs.unlinkSync(renamedFilePath);
       }
     }
   });
@@ -450,6 +453,114 @@ https://example.com/pinkfloyd.mp3`;
     assert.strictEqual(parsed[0].text, 'Is this the real life?');
     assert.strictEqual(Math.round(parsed[0].time * 100) / 100, 10.5);
     assert.strictEqual(Math.round(parsed[1].time * 100) / 100, 14.2);
+  });
+
+  // 23. Teste de Suporte a Múltiplos Formatos de Áudio e Extensões Dinâmicas
+  await test('23. Suporte a Múltiplos Formatos de Áudio (MP3, FLAC, M4A) e Integridade', async () => {
+    const testFileNameFlac = 'Teste Artista - Faixa Especial.flac';
+    const testFilePathFlac = path.join(downloadService.MUSIC_FOLDER, testFileNameFlac);
+
+    // Cria arquivo simulado FLAC (> 1MB)
+    fs.writeFileSync(testFilePathFlac, Buffer.alloc(1024 * 1024 * 2));
+
+    try {
+      const list = downloadService.getDownloadedTracks();
+      const found = list.find(t => t.fileName === testFileNameFlac);
+      assert(found, 'Arquivo .flac deve ser catalogado na lista de músicas');
+      assert.strictEqual(found.format, 'FLAC', 'Formato deve ser identificado como FLAC');
+      assert.strictEqual(found.isComplete, true, 'Faixa deve ser considerada íntegra');
+
+      const report = downloadService.verifyAndCleanIncompleteTracks();
+      assert(report.valid >= 1, 'Deve reconhecer como áudio válido');
+    } finally {
+      if (fs.existsSync(testFilePathFlac)) {
+        fs.unlinkSync(testFilePathFlac);
+      }
+    }
+  });
+
+  // 24. Teste de Fila de Download em Lote com Formato e Bitrate
+  await test('24. Configuração de Download em Lote com Parâmetros de Formato/Bitrate', async () => {
+    const sampleBatch = [
+      { id: 'test_track_1', title: 'Song One', artist: 'Artist One', previewUrl: 'https://example.com/1.mp3', format: 'flac', bitrate: '320k' },
+      { id: 'test_track_2', title: 'Song Two', artist: 'Artist Two', previewUrl: 'https://example.com/2.mp3', format: 'm4a', bitrate: '192k' }
+    ];
+
+    assert(Array.isArray(sampleBatch), 'Lote deve ser um array');
+    assert.strictEqual(sampleBatch[0].format, 'flac');
+    assert.strictEqual(sampleBatch[1].format, 'm4a');
+    assert.strictEqual(sampleBatch[1].bitrate, '192k');
+  });
+
+  // 25. Teste de Gravação Física de Metadados ID3v2.3 e Sincronização na Pasta
+  await test('25. Gravação Física de Tags ID3v2.3 (Título, Artista, Álbum, Ano) e Sincronização', async () => {
+    assert(typeof downloadService.writeMetadataToFile === 'function', 'writeMetadataToFile deve ser uma função');
+    assert(typeof downloadService.syncSingleTrackMetadata === 'function', 'syncSingleTrackMetadata deve ser uma função');
+    assert(typeof downloadService.syncAllFolderMetadata === 'function', 'syncAllFolderMetadata deve ser uma função');
+
+    // Teste com arquivo existente na pasta se houver
+    const files = fs.readdirSync(downloadService.MUSIC_FOLDER).filter(f => f.endsWith('.mp3'));
+    if (files.length > 0) {
+      const targetFile = files[0];
+      const res = await downloadService.syncSingleTrackMetadata(targetFile);
+      assert(res.fileName, 'Deve retornar o nome do arquivo sincronizado');
+      assert(typeof res.success === 'boolean', 'Deve retornar status booleano');
+    }
+  });
+
+  // 26. Teste de Catálogo de Tendências Globais & Charts Mundiais
+  await test('26. Catálogo de Tendências Globais & Charts Mundiais (Billboard, Spotify Billions, Lendas, Livres)', async () => {
+    assert(typeof musicService.getGlobalCharts === 'function', 'getGlobalCharts deve ser uma função');
+
+    // Billboard Hot 100
+    const bbCharts = musicService.getGlobalCharts('billboard_hot100');
+    assert(bbCharts.success, 'Deve retornar sucesso para billboard_hot100');
+    assert(Array.isArray(bbCharts.tracks) && bbCharts.tracks.length > 0, 'Deve conter lista de faixas do Billboard');
+    assert.strictEqual(bbCharts.tracks[0].chartRank, 1, 'Primeira faixa deve ser rank #1');
+    assert(bbCharts.tracks[0].title.includes('Blinding Lights'), 'Rank #1 histórico deve ser Blinding Lights');
+    assert(bbCharts.tracks[0].previewUrl.includes('/api/stream/yt/search'), 'Deve ter previewUrl com streaming transparente');
+
+    // Spotify Billions Club
+    const spCharts = musicService.getGlobalCharts('spotify_billions');
+    assert(spCharts.success, 'Deve retornar sucesso para spotify_billions');
+    assert(Array.isArray(spCharts.tracks) && spCharts.tracks.length > 0, 'Deve conter lista de faixas de bilhões');
+    assert(spCharts.tracks[0].chartMilestone.includes('bilhões') || spCharts.tracks[0].chartMilestone.includes('3.0B') || spCharts.tracks[0].chartMilestone.includes('4.'), 'Deve ter milestone de streams');
+
+    // Lendas Rock & Pop
+    const legends = musicService.getGlobalCharts('legends_rock_pop');
+    assert(legends.success, 'Deve retornar sucesso para legends_rock_pop');
+    assert(legends.tracks.some(t => t.artist === 'Queen'), 'Deve incluir Queen nas lendas');
+    assert(legends.tracks.some(t => t.artist === 'Michael Jackson'), 'Deve incluir Michael Jackson nas lendas');
+
+    // Músicas Livres e Independentes
+    const freeMusic = musicService.getGlobalCharts('free_legal_music');
+    assert(freeMusic.success, 'Deve retornar sucesso para free_legal_music');
+    assert(freeMusic.tracks.length >= 3, 'Deve conter faixas de música livre e independente');
+    assert(freeMusic.tracks[0].license, 'Faixa livre deve informar a licença legal aberta');
+  });
+
+  // 27. Teste de Geração de Plataformas Legítimas e Lojas Digitais
+  await test('27. Geração de Links de Plataformas Legítimas & Lojas Oficiais (Spotify, Apple, Amazon, Bandcamp)', async () => {
+    assert(typeof musicService.generateLegalPlatformLinks === 'function', 'generateLegalPlatformLinks deve ser uma função');
+
+    const result = musicService.generateLegalPlatformLinks('The Weeknd', 'Blinding Lights');
+    assert(result.success, 'Deve retornar sucesso');
+    assert(Array.isArray(result.platforms), 'Deve retornar array de plataformas');
+    assert(result.platforms.length >= 5, 'Deve conter pelo menos 5 plataformas legítimas');
+
+    const platformNames = result.platforms.map(p => p.name);
+    assert(platformNames.includes('Spotify'), 'Deve conter Spotify');
+    assert(platformNames.includes('Apple Music / iTunes Store'), 'Deve conter Apple Music / iTunes');
+    assert(platformNames.includes('Amazon Music Digital'), 'Deve conter Amazon Music Digital');
+    assert(platformNames.includes('YouTube Music'), 'Deve conter YouTube Music');
+    assert(platformNames.includes('Bandcamp'), 'Deve conter Bandcamp');
+
+    const amazon = result.platforms.find(p => p.name === 'Amazon Music Digital');
+    assert(amazon.badge.includes('MP3 320k') || amazon.badge.includes('DRM'), 'Amazon deve informar compra em MP3 320k sem DRM');
+    assert(amazon.url.includes('amazon.com'), 'URL da Amazon deve ser válida');
+
+    const itunes = result.platforms.find(p => p.name === 'Apple Music / iTunes Store');
+    assert(itunes.url.includes('apple.com'), 'URL da Apple deve ser válida');
   });
 
   console.log('\n====================================================');

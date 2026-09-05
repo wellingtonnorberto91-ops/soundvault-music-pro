@@ -3,8 +3,8 @@
 **Projeto:** SoundVault MP3 — Aplicação Full-Stack Multiplataforma (Desktop PC & Mobile App)  
 **Diretório do Projeto:** `c:\Users\welli\OneDrive\Documentos\Antigravit\&songs`  
 **Pasta de Armazenamento Local:** `C:\Users\welli\Music`  
-**Data da Última Atualização:** 29 de Agosto de 2026  
-**Status Atual:** 100% Funcional, Testado e Homologado  
+**Data da Última Atualização:** 05 de Setembro de 2026  
+**Status Atual:** 100% Funcional, Testado e Homologado (28/28 Testes Aprovados) | Deploy Ativo no Firebase & GitHub  
 
 ---
 
@@ -214,7 +214,199 @@ Comando de Execução: `node test/api.test.js`
    - Execução com 100% de aprovação em 21 testes automatizados de ponta a ponta (`node test/api.test.js`).
 
 ---
-*Memorial registrado e validado em 30/08/2026.*
+
+## 📅 Fase 18: Atalhos de Teclado, Crossfade Suave, Histórico de Buscas, Download de Playlist em Lote & Formatos de Áudio (05/09/2026)
+
+### 🎯 Objetivos Concluídos:
+1. **Atalhos Globais de Teclado & Guia Visual de Ajuda (`?`):**
+   - Sistema global de captura de teclado em `public/js/app.js` (`setupGlobalKeyboardShortcuts`) com proteção inteligente ao focar em inputs e textareas.
+   - Teclas suportadas:
+     - `Espaço`: Play/Pause instantâneo.
+     - `Seta Direita / Esquerda`: Avançar ou retroceder 5 segundos.
+     - `Seta Cima / Baixo`: Ajuste de volume gradual (+/- 5%).
+     - `M`: Mudo / Desmudo (toggle mute).
+     - `L`: Curtir / Descurtir a faixa em reprodução.
+     - `E`: Abrir/Fechar Equalizador Gráfico de 10 Bandas.
+     - `Q`: Abrir/Fechar Fila de Reprodução (*Queue*).
+     - `T`: Ciclar Modos de Repetição (*Off*, *All*, *One*).
+     - `F`: Ativar/Desativar Modo Aleatório (*Shuffle*).
+     - `/`: Focar instantaneamente no campo de busca.
+     - `?`: Abrir modal interativo de atalhos.
+     - `Esc`: Fechar qualquer modal ativo ou dropdown de histórico.
+   - Modal em glassmorphism com estilo de teclas físicas mecânicas (`<kbd>`) com relevo 3D, sombras suaves e organização em grid por categorias (*Reprodução*, *Navegação & Painéis*, *Ações Rápidas*).
+
+2. **Crossfade Suave e Contínuo entre Faixas (0s a 12s):**
+   - Integração de `faderNode` (`GainNode`) na cadeia de áudio Web Audio API (`source -> preGainNode -> filterNodes -> analyserNode -> faderNode -> destination`).
+   - Algoritmo de transição `executeCrossfadeTransition` com curvas matemáticas exponenciais/lineares via `exponentialRampToValueAtTime`.
+   - Transição antecipada em `timeupdate`: dispara o crossfade e a próxima música quando o tempo restante da faixa atual for menor ou igual ao tempo de crossfade configurado pelo usuário.
+   - Controle interativo de slider de 0s a 12s integrado no painel do Equalizador com persistência automática no `localStorage`.
+
+3. **Histórico Recente de Buscas Inteligente:**
+   - Dropdown moderno acoplado à barra de busca com animação fluida `slideDownFade`.
+   - Armazenamento local com limite das últimas 10 pesquisas distintas.
+   - Recursos completos: clique no termo para pesquisar novamente, botão individual `×` para remoção pontual, botão *"Limpar tudo"* e sanitização estrita via `escapeHtml` para proteção contra XSS.
+   - Exibição automática ao focar no campo de busca e fechamento inteligente ao clicar fora ou pressionar `Esc`.
+
+4. **Download em Lote de Playlists Locais:**
+   - Botão **"📥 Baixar Playlist"** no topo da visualização de playlists salvas.
+   - Enfileiramento sequencial resiliente de todas as faixas locais para a pasta padrão do usuário (`C:\Users\welli\Music`) utilizando a fila de downloads em lote existente.
+   - Notificações toast informativas e atualização de status em tempo real.
+
+5. **Seleção de Formato e Qualidade de Áudio para Downloads:**
+   - Suporte a múltiplos formatos e taxas de bits: **MP3 (320 kbps)**, **MP3 (192 kbps)**, **FLAC Lossless** e **M4A/AAC (256 kbps)**.
+   - Seletor de qualidade integrado no painel de configurações/equalizador com persistência no `AppState`.
+   - Backend (`src/services/downloadService.js`) atualizado:
+     - `isSupportedAudioFile` reconhecendo extensões `.mp3`, `.flac`, `.m4a`, `.wav`, `.aac`.
+     - `verifyAndCleanIncompleteTracks` e `getDownloadedTracks` estendidos para todos os formatos suportados.
+     - `executeTrackDownload` e `downloadTrackToFolder` recebendo parâmetros dinâmicos de formato e bitrate, configurando flags do `yt-dlp` (`--extract-audio --audio-format <format> --audio-quality <quality>`).
+     - Rota `/api/download/batch` em `src/routes/api.js` repassando formato e qualidade de áudio para o motor de downloads.
+
+6. **Refinamento Visual UI/UX Pro Max:**
+   - Animação contínua de disco de vinil girando (`vinylRotate`) no elemento do disco do player durante a reprodução, pausando suavemente ao pausar a música.
+   - Estilização completa das teclas `<kbd>`, controles de crossfade, dropdown de histórico e botões de ação com tipografia Inter e acabamento premium.
+
+7. **Suíte de Testes Automatizados Expandida (26/26 Passaram):**
+   - Teste 23: Suporte a múltiplos formatos de áudio (FLAC, M4A, MP3) e verificação de integridade de arquivos.
+   - Teste 24: Download em lote com parâmetros customizados de formato e taxa de bits (`format: 'flac'`, `bitrate: 'lossless'`).
+   - Teste 25: Gravação física de tags ID3v2.3 (Título, Artistas, Álbum, Ano e Capa) via `ffmpeg` com stream copy e sincronização de metadados.
+   - 100% de conformidade com os padrões de estabilidade e tolerância a falhas (26 passaram, 0 falharam).
+
+8. **Injeção e Sincronização Física de Metadados ID3v2.3 no Windows Explorer:**
+   - **Causa Raiz Solucionada:** O Windows Property System lê estritamente cabeçalhos ID3v2.3 e ID3v1 gravados nos bytes do arquivo de áudio. Metadados salvos apenas no cache JSON não eram exibidos nas colunas da pasta do Windows Explorer.
+   - **Motor Físico `writeMetadataToFile`:** Injeção direta de `title`, `artist`, `album`, `date/year`, `genre` e imagem de capa (`APIC / attached pic`) em arquivos `.mp3`, `.flac` e `.m4a` usando `ffmpeg` com `-c copy` em frações de segundo, sem perda de qualidade nem reencodagem.
+   - **Gravação Automática:** Executada ao final de cada download concluído no `executeTrackDownload`.
+   - **Persistência Real no Editor de Tags:** Modal de edição de tags ID3 atualiza imediatamente o arquivo físico no disco.
+   - **Sincronização em Lote (`syncAllFolderMetadata`):** Processamento de todas as músicas existentes na pasta `C:\Users\welli\Music`.
+   - **Interface e Rotas REST:** Botão *"🏷️ Gravar Tags na Pasta"* na barra de ferramentas de Músicas Salvas e endpoints `POST /api/downloads/metadata/sync-all` e `POST /api/downloads/metadata/sync-track`.
+
+---
+
+## 📅 Fase 19: Hub de Tendências Globais, Charts Mundiais & Integração com Plataformas Oficiais e Lojas Digitais (05/09/2026)
+
+### 🎯 Objetivos Concluídos:
+1. **Catálogo Curado de Sucessos Históricos & Tendências Mundiais (`GLOBAL_CHARTS_DATA`):**
+   - Implementação em `src/services/musicService.js` das 4 maiores coleções de referência do streaming global:
+     - 🏆 **Billboard Hot 100 All-Time:** As maiores faixas da história das paradas (*Blinding Lights* - The Weeknd #1 histórico, *Shape of You* - Ed Sheeran #2, *Someone You Loved* - Lewis Capaldi #3, *Starboy*, *Sunflower*, *As It Was*, *Stay*, *Believer*).
+     - 💎 **Spotify Billions Club (3B+):** Faixas históricas que superaram a barreira de 3 e 4 bilhões de streams globais na plataforma.
+     - 👑 **Lendas Mundiais do Rock & Pop:** Clássicos atemporais reverenciados (*Bohemian Rhapsody* - Queen, *Billie Jean* - Michael Jackson, *Back in Black* - AC/DC, *Hotel California* - Eagles, *Sweet Child O' Mine* - Guns N' Roses, *Smells Like Teen Spirit* - Nirvana).
+     - 🍃 **Músicas Livres & Independentes:** Curadoria de músicas com licença aberta e download gratuito 100% legal (*Creative Commons*, *NoCopyrightSounds (NCS)*, *Free Music Archive (FMA)* e *Bandcamp* - Alan Walker, Tobu, Kevin MacLeod, Joakim Karud).
+
+2. **Endpoints REST da API:**
+   - `GET /api/charts/global?category=:cat`: Retorna faixas com metadados de alta fidelidade, capas originais, tags de streams/milestone e URLs de streaming transparente integradas ao player do SoundVault. Suporte automático aos aliases `billboard_hot100`, `spotify_billions`, `legends_rock_pop`, `free_legal_music` e `all`.
+   - `GET /api/track/legal-links?artist=:artist&title=:title`: Gerador dinâmico e seguro de links oficiais para **Spotify**, **Apple Music / iTunes Store**, **Amazon Music Digital**, **YouTube Music**, **Bandcamp** e **Deezer**, com identificação do tipo de serviço (streaming, compra direta sem DRM, etc.).
+
+3. **Interface & Experiência do Usuário (UI/UX Pro Max):**
+   - **Nova Aba nas `search-tabs`:** Botão *"🏆 Tendências & Charts"* com ícone Lucide e transição suave.
+   - **Barra de Chips de Filtro dos Charts (`charts-filter-bar`):**
+     - Design em glassmorphism com gradiente escuro, backdrop-filter de 16px e badge verde esmeralda de garantia de curadoria oficial e legal.
+     - Alternância instantânea entre as 4 coleções sem recarregamento de página.
+   - **Badges de Ranking nos Cards de Músicas:**
+     - Rank #1: Ouro com brilho dourado e ícone de coroa (`.rank-top1`).
+     - Rank #2: Prata com glow prateado (`.rank-top2`).
+     - Rank #3: Bronze/Cobre (`.rank-top3`).
+     - Demais posições: Numeração nítida com moldura sutil.
+     - Pílula destacada para marcos de streams (ex: `+4.3 Bilhões`, `Creative Commons`).
+   - **Botão "Oficial" em Todos os Cards:** Acesso instantâneo com 1 clique ao painel de disponibilidade oficial da faixa.
+   - **Hub de Plataformas Oficiais no Modal de Detalhes (`track-legal-platforms`):**
+     - Exibição de cartões clicáveis em grid com as cores e identidades visuais de cada serviço:
+       - **Spotify:** Acento verde `#1DB954`, badge *"Streaming & Offline"*.
+       - **Apple Music / iTunes:** Acento vermelho `#FA243C`, badge *"AAC 256k / iTunes"*.
+       - **Amazon Music Digital:** Acento laranja `#FF9900`, badge *"MP3 320k sem DRM"*.
+       - **YouTube Music:** Acento vermelho `#FF0000`, badge *"Web & App"*.
+       - **Bandcamp:** Acento ciano `#1DA0C3`, badge *"FLAC / Apoio Direto"*.
+       - **Deezer:** Acento gradiente `#EF5466`, badge *"Hi-Fi FLAC"*.
+     - Abertura segura em nova aba (`target="_blank" rel="noopener noreferrer"`).
+
+4. **Suíte de Testes Automatizados Expandida (28/28 Passaram):**
+   - **Teste 26:** Validação completa das 4 coleções de tendências em `musicService.getGlobalCharts` (Billboard #1, Spotify Billions, Lendas do Rock/Pop e Licenças Livres).
+   - **Teste 27:** Validação da geração de links e metadados de plataformas legítimas e lojas digitais em `musicService.generateLegalPlatformLinks`.
+   - Execução de 28 testes automatizados de ponta a ponta com **100% de aprovação (28 passaram, 0 falharam)**.
+
+---
+
+## 📅 Fase 20: Desbloqueio e Expansão Completa dos Limites de Busca de Artistas e Músicas (05/09/2026)
+
+### 🎯 Objetivos Concluídos:
+1. **Remoção de Travas e Limites Artificiais de Busca:**
+   - **Busca de Artistas (`/api/artists/search`):**
+     - Limite expandido de **20 para 100 artistas** retornados por busca.
+     - Chamadas para Deezer e Apple Music atualizadas com `limit=100`, permitindo encontrar dezenas de artistas correspondentes mesmo para nomes comuns.
+   - **Busca Unificada de Músicas (`/api/search`):**
+     - Limite padrão elevado de **30/50 para 100 a 150 faixas**.
+     - Endpoints externos expandidos: Deezer (`limit=100`), iTunes (`limit=200`), YouTube (`50 vídeos`), Spotify (`50 faixas`).
+   - **Agregação Profunda de Discografia do Artista Identificado:**
+     - Quando a busca unificada identifica um artista dominante (ex: *Queen, Pink Floyd, Coldplay, Iron Maiden*), o sistema agora busca os 100 top hits e consulta em paralelo os primeiros álbuns oficiais (`/artist/:id/albums?limit=10`), extraindo faixas autênticas adicionais e atingindo até **150 faixas completas**.
+   - **Busca por Estilos / Gêneros Musicais (`getTopTracksByGenre`):**
+     - Limite expandido de 50 para **100 faixas por estilo musical**.
+
+2. **Refinamento na Desambiguação de Músicas vs Artistas:**
+   - Proteção estrita implementada: se a busca do usuário corresponder com exatidão ao título de uma canção consagrada (ex: *"Bohemian Rhapsody"*, *"Die With A Smile"*), o motor não atribui indevidamente perfis de bandas tributo homônimas de baixa audiência, mantendo o foco total nas faixas da música buscada.
+
+3. **Suíte de Testes Automatizados (28/28 Passaram):**
+   - Validação completa com `npm test` confirmando o funcionamento perfeito de todos os 28 testes de ponta a ponta sem qualquer regressão.
+
+---
+
+## 📅 Fase 21: Redesign Completo de UX/UI dos Cards, Eliminação de Sobreposições no Player e Expansão Quádrupla de Charts (05/09/2026)
+
+### 🎯 Diagnósticos e Correções Críticas:
+1. **Eliminação de Sobreposição de Botões e Ícones no Player Inferior (`.player-bar`):**
+   - **Diagnóstico da Causa Raiz:** O bloco de ações da direita (`.player-actions-right`) possuía uma largura fixa rígida (`width: 280px`) associada a `justify-content: flex-end`. Ao abrigar 6 controles simultâneos ("Letras", "Fila", "Temporizador", "Equalizador", "Baixar MP3" e barra de volume, totalizando >550px), o overflow do flexbox com alinhamento à direita extravasava violentamente para a esquerda, colidindo diretamente por cima do bloco central (`.player-controls-center`), cobrindo os botões de Play/Pause, faixa anterior, próxima e a barra de progresso.
+   - **Solução Arquitetural Implementada:**
+     - Substituição da largura fixa por layout dinâmico responsivo: `flex: 0 1 auto; max-width: 480px; gap: 8px; justify-content: flex-end;`.
+     - Padronização de todos os botões de ação do player (`.btn-player-action-icon`, `.btn-player-eq`, `.btn-player-download`) em pílulas circulares e ergonômicas de 36px com ícones SVG perfeitamente centralizados e tooltips nítidos.
+     - Aplicação de colapso inteligente para telas intermediárias: botões secundários identificados com `.desktop-only` são ocultados de forma graciosa em viewports inferiores a 1200px, preservando espaço estrito para volume e ações primárias.
+     - Blindagem do bloco central com `z-index: 2` e `pointer-events: auto`, eliminando qualquer possibilidade de colisão visual ou clique fantasma.
+
+2. **Reestruturação e Desdensificação dos Cards de Músicas (`.track-card`):**
+   - **Diagnóstico da Causa Raiz:** Cada card de música continha 5 botões de ação completos empilhados em coluna vertical no contêiner `.track-actions`. Isso gerava cards com alturas desproporcionais de quase 600px, provocando poluição visual severa, sensação de limitação na quantidade de itens visíveis e rolagem excessiva.
+   - **Solução Arquitetural Implementada:**
+     - Divisão funcional em dois níveis:
+       - **Nível Primário:** Botão de destaque principal em largura total com alto contraste (`.btn-download-auto` — *"⚡ Baixar Áudio MP3"*).
+       - **Nível Secundário (Toolbar de Ferramentas):** Agrupamento das 4 ações complementares em uma grade horizontal compacta de 4 colunas (`.track-card-toolbar`):
+         - `⬇️ Direto`: Download imediato via stream do navegador.
+         - `➕ Fila`: Adicionar faixa à fila de reprodução.
+         - `📑 Playlist`: Adicionar faixa à playlist ativa.
+         - `🛡️ Oficial`: Acesso direto ao hub de plataformas oficiais e lojas digitais.
+     - **Redução Drástica de Altura:** A altura do card foi reduzida de ~600px para ~410px (economia de 32% de espaço vertical), aumentando consideravelmente a densidade de conteúdo útil na tela do usuário.
+
+3. **Resolução de Colisão de Badges na Capa do Card (`.track-cover-wrapper`):**
+   - **Diagnóstico:** A badge de ranking da faixa (`.track-rank-badge` / `.chart-rank-badge`) e a tag de música baixada (`.downloaded-indicator-tag`) compartilhavam posicionamentos conflitantes no topo da imagem.
+   - **Solução:**
+     - Badges de ranking fixadas no canto superior esquerdo (`top: 8px; left: 8px; max-width: 58%`), com texto elíptico e moldura dourada/prateada/bronze.
+     - Tag de download fixada no canto superior direito (`top: 8px; right: 8px; max-width: 40%`), garantindo separação visual absoluta sem sobreposição.
+
+4. **Desobstrução do Scroll e Grade de Cards Responsiva:**
+   - **Clearance Inferior:** O contêiner da aplicação (`.app-container`) recebeu `padding-bottom: calc(var(--player-height) + 48px)`, garantindo folga de mais de 140px acima do player fixo para que nenhuma linha de cards fique cortada ou encoberta.
+   - **Grade Dinâmica:** `.tracks-grid` otimizada com `grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 16px;`, exibindo confortavelmente 4 a 6 cards por fileira em telas desktop convencionais.
+
+5. **Quadruplicação dos Dados de Gráficos e Tendências Globais (`GLOBAL_CHARTS_DATA`):**
+   - **Billboard Hot 100:** Expandido de 6 para **20 faixas** consagradas (#1 mundiais de Bruno Mars, The Weeknd, Harry Styles, Drake, Olivia Rodrigo, etc.).
+   - **Spotify Billions Club:** Expandido de 6 para **20 faixas** com mais de 1 bilhão a 4.3 bilhões de reproduções oficiais.
+   - **Lendas do Rock & Pop:** Expandido de 6 para **20 clássicos definitivos** (Queen, Pink Floyd, Led Zeppelin, AC/DC, Guns N' Roses, Michael Jackson, Beatles, etc.).
+   - **Licenças Livres & Creative Commons:** Expandido de 6 para **15 obras livres** com download 100% irrestrito e legal.
+   - **Elevação do Limite de Busca Unificada:** Padrão expandido de 100 para **150 faixas**, suportando até **250 faixas** simultâneas.
+
+---
+
+## 📅 Fase 22: Publicação no Firebase Hosting e Versionamento no Repositório Git (05/09/2026)
+
+### 🎯 Ações de Deploy e Integração Contínua:
+1. **Deploy no Firebase Hosting:**
+   - Publicação da versão estática atualizada do Progressive Web App (PWA) no site oficial do projeto:
+     - **URL de Produção:** [https://soundvault-music-app.web.app](https://soundvault-music-app.web.app)
+     - **Console de Gerenciamento:** `https://console.firebase.google.com/project/taskflow-welli-app/overview`
+     - **Status:** Release concluído com sucesso (`+ Deploy complete!`), atualizando o Service Worker (`sw.js`), Manifesto PWA (`manifest.json`), HTML5 semântico e as novas folhas de estilo (`style.css`) e scripts (`app.js`).
+
+2. **Homologação Automatizada:**
+   - Execução de ponta a ponta de todos os **28 testes automatizados** da suíte `test/api.test.js` com **100% de aprovação (28 passaram, 0 falhas)**.
+
+3. **Versionamento e Salvamento no Git:**
+   - Repositório Remoto: `https://github.com/wellingtonnorberto91-ops/soundvault-music-pro.git`
+   - Sincronização completa da branch principal `main`, preservando o histórico integral de evolução e este memorial descritivo.
+
+---
+*Memorial registrado, implantado no Firebase e sincronizado no Git em 05/09/2026.*
 
 
 

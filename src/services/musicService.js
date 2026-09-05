@@ -332,15 +332,16 @@ async function fetchIndividualArtistProfile(artistName) {
 
 /**
  * Pesquisa artistas em múltiplas fontes (Deezer e Apple Music)
- * Retorna todos os artistas correspondentes com imagem, fãs e gênero
+ * Retorna todos os artistas correspondentes com imagem, fãs e gênero (até 100 artistas)
  */
-async function searchArtists(query, limit = 20) {
+async function searchArtists(query, limit = 100) {
   if (!query || !query.trim()) return [];
   const cleanQuery = query.trim();
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 20), 100);
 
   const [deezerRes, itunesRes] = await Promise.allSettled([
-    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=${limit}`).then(r => r.json()),
-    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&entity=musicArtist&limit=${limit}&country=BR`).then(r => r.json())
+    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=${safeLimit}`).then(r => r.json()),
+    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&entity=musicArtist&limit=${safeLimit}&country=BR`).then(r => r.json())
   ]);
 
   const artistMap = new Map();
@@ -536,9 +537,10 @@ async function getArtistFullDiscography(artistIdent) {
 /**
  * Busca os maiores sucessos por gênero
  */
-async function getTopTracksByGenre(genreId = 0, limit = 50) {
+async function getTopTracksByGenre(genreId = 0, limit = 100) {
   const gId = parseInt(genreId, 10) || 0;
-  let chartUrl = `https://api.deezer.com/chart/${gId}/tracks?limit=${limit}`;
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 30), 100);
+  let chartUrl = `https://api.deezer.com/chart/${gId}/tracks?limit=${safeLimit}`;
   
   try {
     const res = await fetch(chartUrl);
@@ -569,9 +571,11 @@ async function getTopTracksByGenre(genreId = 0, limit = 50) {
  * Garante que buscas por artistas (ex: Dream Theater, Van Halen, Dr. Sin, Golpe de Estado)
  * priorizem as músicas autênticas da banda com máxima relevância.
  */
-async function searchUnified(query, limit = 50) {
+async function searchUnified(query, limit = 150) {
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 150, 30), 250);
+
   if (!query || !query.trim()) {
-    const defaultChart = await getTopTracksByGenre(0, limit);
+    const defaultChart = await getTopTracksByGenre(0, safeLimit);
     return {
       query: '',
       artist: null,
@@ -610,13 +614,13 @@ async function searchUnified(query, limit = 50) {
 
   const queryClean = cleanStringForMatch(cleanQuery);
 
-  // Executa simultaneamente em 5 endpoints paralelos (Deezer, iTunes, YouTube e Spotify):
+  // Executa simultaneamente em 5 endpoints paralelos ampliados (Deezer, iTunes, YouTube e Spotify):
   const [deezerTracksRes, deezerArtistRes, itunesRes, ytRes, spotifyTracksRes] = await Promise.allSettled([
-    fetch(`https://api.deezer.com/search?q=${encodeURIComponent(cleanQuery)}&limit=${limit}`).then(r => r.json()),
-    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=25`).then(r => r.json()),
-    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&entity=song&limit=${limit}&country=BR`).then(r => r.json()),
+    fetch(`https://api.deezer.com/search?q=${encodeURIComponent(cleanQuery)}&limit=${Math.min(safeLimit, 100)}`).then(r => r.json()),
+    fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(cleanQuery)}&limit=50`).then(r => r.json()),
+    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&entity=song&limit=${Math.min(safeLimit, 200)}&country=BR`).then(r => r.json()),
     ytSearch(cleanQuery),
-    spotifyService.searchTracks(cleanQuery, limit)
+    spotifyService.searchTracks(cleanQuery, Math.min(safeLimit, 50))
   ]);
 
   let artistData = null;
@@ -664,9 +668,9 @@ async function searchUnified(query, limit = 50) {
     });
   }
 
-  // 4. Processa YouTube Universal Tracks
+  // 4. Processa YouTube Universal Tracks (expandido até 50 vídeos)
   if (ytRes.status === 'fulfilled' && ytRes.value?.videos) {
-    const ytVideos = ytRes.value.videos.slice(0, 25);
+    const ytVideos = ytRes.value.videos.slice(0, 50);
     ytVideos.forEach(v => {
       if (v.seconds > 1200) return;
 
@@ -722,7 +726,8 @@ async function searchUnified(query, limit = 50) {
         };
 
         try {
-          const topRes = await fetch(`https://api.deezer.com/artist/${exactArtist.id}/top?limit=50`);
+          // Busca ampliada dos Top Hits do Artista (até 100 faixas)
+          const topRes = await fetch(`https://api.deezer.com/artist/${exactArtist.id}/top?limit=100`);
           if (topRes.ok) {
             const topJson = await topRes.json();
             if (topJson.data) {
@@ -734,13 +739,43 @@ async function searchUnified(query, limit = 50) {
               });
             }
           }
+
+          // Busca faixas dos álbuns oficiais para enriquecer catálogo autêntico
+          const albumsRes = await fetch(`https://api.deezer.com/artist/${exactArtist.id}/albums?limit=10`);
+          if (albumsRes.ok) {
+            const albumsJson = await albumsRes.json();
+            if (albumsJson.data && albumsJson.data.length > 0) {
+              const topAlbums = albumsJson.data.slice(0, 5);
+              const albumTrackPromises = topAlbums.map(alb => 
+                fetch(`https://api.deezer.com/album/${alb.id}/tracks?limit=30`).then(r => r.json()).catch(() => null)
+              );
+              const albumTracksResults = await Promise.all(albumTrackPromises);
+              albumTracksResults.forEach((atr, aIdx) => {
+                if (atr && atr.data) {
+                  const albMeta = topAlbums[aIdx];
+                  atr.data.forEach(t => {
+                    const key = generateMatchKey(t.title, exactArtist.name);
+                    if (!trackMap.has(key)) {
+                      const norm = normalizeDeezerTrack(t);
+                      if (albMeta && albMeta.cover_big && (!norm.albumCover || norm.albumCover.includes('unsplash'))) {
+                        norm.albumCover = albMeta.cover_xl || albMeta.cover_big;
+                        norm.albumCoverThumb = albMeta.cover_medium;
+                        norm.album = albMeta.title;
+                      }
+                      trackMap.set(key, norm);
+                    }
+                  });
+                }
+              });
+            }
+          }
         } catch (_) {}
       }
     }
   }
 
-  // Se ainda não identificou artista pelo endpoint de artistas, verifica se as faixas retornadas pertencem a um artista com este nome exato
-  if (!artistData && deezerTracksRes.status === 'fulfilled' && deezerTracksRes.value?.data?.length > 0) {
+  // Se ainda não identificou artista pelo endpoint de artistas, verifica se as faixas retornadas pertencem a um artista com este nome exato (apenas se não for correspondência exata de música)
+  if (!artistData && !hasExactSongMatch && deezerTracksRes.status === 'fulfilled' && deezerTracksRes.value?.data?.length > 0) {
     const trackWithExactArtist = deezerTracksRes.value.data.find(t => t.artist && cleanStringForMatch(t.artist.name) === queryClean);
     if (trackWithExactArtist && trackWithExactArtist.artist) {
       const art = trackWithExactArtist.artist;
@@ -809,7 +844,7 @@ async function searchUnified(query, limit = 50) {
       return track;
     })
     .sort((a, b) => b.calculatedScore - a.calculatedScore)
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((t, idx) => {
       t.rankingPosition = idx + 1;
       return t;
@@ -1118,14 +1153,1247 @@ async function getAlbumDetailsAndTracks(albumId) {
 }
 
 /**
- * Busca de músicas por palavra-chave
+ * Busca de músicas por palavra-chave (até 150 faixas por padrão)
  */
-async function searchTracks(query, limit = 30) {
+async function searchTracks(query, limit = 150) {
   const result = await searchUnified(query, limit);
   return {
     query: result.query,
     total: result.total,
     tracks: result.tracks
+  };
+}
+
+// ==========================================================================
+// Fase 19: Hub de Tendências Globais & Plataformas Legítimas
+// ==========================================================================
+
+const GLOBAL_CHARTS_DATA = {
+  billboard: {
+    id: 'billboard',
+    title: 'Billboard Hot 100 All-Time',
+    subtitle: 'Os maiores sucessos da história das paradas mundiais',
+    icon: 'trophy',
+    tracks: [
+      {
+        rank: 1,
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+        album: 'After Hours',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/250x250-000000-80-0-0.jpg',
+        duration: 200,
+        durationFormatted: '3:20',
+        releaseYear: '2020',
+        genre: 'Pop / Synthwave',
+        badge: '🏆 #1 All-Time',
+        streams: '+4.3 Bilhões'
+      },
+      {
+        rank: 2,
+        title: 'Shape of You',
+        artist: 'Ed Sheeran',
+        album: '÷ (Divide)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/250x250-000000-80-0-0.jpg',
+        duration: 233,
+        durationFormatted: '3:53',
+        releaseYear: '2017',
+        genre: 'Pop',
+        badge: '🥈 #2 All-Time',
+        streams: '+4.0 Bilhões'
+      },
+      {
+        rank: 3,
+        title: 'Someone You Loved',
+        artist: 'Lewis Capaldi',
+        album: 'Divinely Uninspired to a Hellish Extent',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/7df47321e8e45ea73145455913e61c94/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/7df47321e8e45ea73145455913e61c94/250x250-000000-80-0-0.jpg',
+        duration: 182,
+        durationFormatted: '3:02',
+        releaseYear: '2019',
+        genre: 'Pop / Ballad',
+        badge: '🥉 #3 All-Time',
+        streams: '+3.6 Bilhões'
+      },
+      {
+        rank: 4,
+        title: 'Starboy',
+        artist: 'The Weeknd ft. Daft Punk',
+        album: 'Starboy',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/6c20842841cf98f01b17a523a2f3a677/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/6c20842841cf98f01b17a523a2f3a677/250x250-000000-80-0-0.jpg',
+        duration: 230,
+        durationFormatted: '3:50',
+        releaseYear: '2016',
+        genre: 'R&B / Electronic',
+        badge: 'Top Hit',
+        streams: '+3.5 Bilhões'
+      },
+      {
+        rank: 5,
+        title: 'Sunflower',
+        artist: 'Post Malone & Swae Lee',
+        album: "Spider-Man: Into the Spider-Verse",
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/42bf50b4ec1ba96dc0ae54e7d4d03603/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/42bf50b4ec1ba96dc0ae54e7d4d03603/250x250-000000-80-0-0.jpg',
+        duration: 158,
+        durationFormatted: '2:38',
+        releaseYear: '2018',
+        genre: 'Hip-Hop / Pop',
+        badge: 'Top Hit',
+        streams: '+3.4 Bilhões'
+      },
+      {
+        rank: 6,
+        title: 'As It Was',
+        artist: 'Harry Styles',
+        album: "Harry's House",
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/2290479c941d3d63c5826f4f202283cb/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/2290479c941d3d63c5826f4f202283cb/250x250-000000-80-0-0.jpg',
+        duration: 167,
+        durationFormatted: '2:47',
+        releaseYear: '2022',
+        genre: 'Indie Pop / Synthpop',
+        badge: 'Top Hit',
+        streams: '+3.4 Bilhões'
+      },
+      {
+        rank: 7,
+        title: 'Stay',
+        artist: 'The Kid LAROI & Justin Bieber',
+        album: 'F*CK LOVE 3: OVER YOU',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/1915f013d2f97a55ca4237ec9b1c73ec/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/1915f013d2f97a55ca4237ec9b1c73ec/250x250-000000-80-0-0.jpg',
+        duration: 141,
+        durationFormatted: '2:21',
+        releaseYear: '2021',
+        genre: 'Pop Rock',
+        badge: 'Top Hit',
+        streams: '+3.2 Bilhões'
+      },
+      {
+        rank: 8,
+        title: 'Believer',
+        artist: 'Imagine Dragons',
+        album: 'Evolve',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/406085a53e9a5996057a62ce53d5aee2/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/406085a53e9a5996057a62ce53d5aee2/250x250-000000-80-0-0.jpg',
+        duration: 204,
+        durationFormatted: '3:24',
+        releaseYear: '2017',
+        genre: 'Alternative Rock',
+        badge: 'Top Hit',
+        streams: '+3.1 Bilhões'
+      },
+      {
+        rank: 9,
+        title: 'Heat Waves',
+        artist: 'Glass Animals',
+        album: 'Dreamland',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/a145ee2b81062eb1bf37e7a78377d0ca/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/a145ee2b81062eb1bf37e7a78377d0ca/250x250-000000-80-0-0.jpg',
+        duration: 238,
+        durationFormatted: '3:58',
+        releaseYear: '2020',
+        genre: 'Indie Pop',
+        badge: 'Top Hit',
+        streams: '+3.0 Bilhões'
+      },
+      {
+        rank: 10,
+        title: 'Levitating',
+        artist: 'Dua Lipa',
+        album: 'Future Nostalgia',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/a0db2fc28d30e55648c66e746a5be431/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/a0db2fc28d30e55648c66e746a5be431/250x250-000000-80-0-0.jpg',
+        duration: 203,
+        durationFormatted: '3:23',
+        releaseYear: '2020',
+        genre: 'Disco Pop',
+        badge: 'Top Hit',
+        streams: '+2.9 Bilhões'
+      },
+      {
+        rank: 11,
+        title: 'Uptown Funk',
+        artist: 'Mark Ronson ft. Bruno Mars',
+        album: 'Uptown Special',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/97f58d281da169fe5a92cfb303e9ff6b/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/97f58d281da169fe5a92cfb303e9ff6b/250x250-000000-80-0-0.jpg',
+        duration: 270,
+        durationFormatted: '4:30',
+        releaseYear: '2014',
+        genre: 'Funk / Pop',
+        badge: 'Top Hit',
+        streams: '+2.8 Bilhões'
+      },
+      {
+        rank: 12,
+        title: 'Closer',
+        artist: 'The Chainsmokers ft. Halsey',
+        album: 'Collage EP',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/63a18a56286780c85b5d1e67e3cb7d45/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/63a18a56286780c85b5d1e67e3cb7d45/250x250-000000-80-0-0.jpg',
+        duration: 244,
+        durationFormatted: '4:04',
+        releaseYear: '2016',
+        genre: 'Dance / Pop',
+        badge: 'Top Hit',
+        streams: '+2.9 Bilhões'
+      },
+      {
+        rank: 13,
+        title: 'Rolling in the Deep',
+        artist: 'Adele',
+        album: '21',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/0b8e6aa5e54d80c36087b32252a13f70/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/0b8e6aa5e54d80c36087b32252a13f70/250x250-000000-80-0-0.jpg',
+        duration: 228,
+        durationFormatted: '3:48',
+        releaseYear: '2011',
+        genre: 'Soul / Pop',
+        badge: 'Top Hit',
+        streams: '+2.4 Bilhões'
+      },
+      {
+        rank: 14,
+        title: 'Counting Stars',
+        artist: 'OneRepublic',
+        album: 'Native',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/f03e6d8a39744cba8f075d5b7a58a741/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/f03e6d8a39744cba8f075d5b7a58a741/250x250-000000-80-0-0.jpg',
+        duration: 257,
+        durationFormatted: '4:17',
+        releaseYear: '2013',
+        genre: 'Pop Rock',
+        badge: 'Top Hit',
+        streams: '+2.7 Bilhões'
+      },
+      {
+        rank: 15,
+        title: 'Bad Guy',
+        artist: 'Billie Eilish',
+        album: 'WHEN WE ALL FALL ASLEEP, WHERE DO WE GO?',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/1b73e5bf0d6f2fe4da9fec0e5ec8f67e/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/1b73e5bf0d6f2fe4da9fec0e5ec8f67e/250x250-000000-80-0-0.jpg',
+        duration: 194,
+        durationFormatted: '3:14',
+        releaseYear: '2019',
+        genre: 'Alt-Pop',
+        badge: 'Top Hit',
+        streams: '+2.6 Bilhões'
+      },
+      {
+        rank: 16,
+        title: 'Circles',
+        artist: 'Post Malone',
+        album: "Hollywood's Bleeding",
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/b272ecaa0808a32d1844b3c79beffca9/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/b272ecaa0808a32d1844b3c79beffca9/250x250-000000-80-0-0.jpg',
+        duration: 215,
+        durationFormatted: '3:35',
+        releaseYear: '2019',
+        genre: 'Pop Rock',
+        badge: 'Top Hit',
+        streams: '+2.5 Bilhões'
+      },
+      {
+        rank: 17,
+        title: 'Shallow',
+        artist: 'Lady Gaga & Bradley Cooper',
+        album: 'A Star Is Born Soundtrack',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/2a3df29a73bbfae72be61f3a25b1ea51/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/2a3df29a73bbfae72be61f3a25b1ea51/250x250-000000-80-0-0.jpg',
+        duration: 216,
+        durationFormatted: '3:36',
+        releaseYear: '2018',
+        genre: 'Pop / Country Rock',
+        badge: 'Top Hit',
+        streams: '+2.5 Bilhões'
+      },
+      {
+        rank: 18,
+        title: 'Flowers',
+        artist: 'Miley Cyrus',
+        album: 'Endless Summer Vacation',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/15d4872c572b9a7ea2b5e28a52862d29/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/15d4872c572b9a7ea2b5e28a52862d29/250x250-000000-80-0-0.jpg',
+        duration: 200,
+        durationFormatted: '3:20',
+        releaseYear: '2023',
+        genre: 'Pop / Disco',
+        badge: 'Record Breaker',
+        streams: '+2.2 Bilhões'
+      },
+      {
+        rank: 19,
+        title: 'Cruel Summer',
+        artist: 'Taylor Swift',
+        album: 'Lover',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/d11756209ee9306b64f9f69f201b1319/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/d11756209ee9306b64f9f69f201b1319/250x250-000000-80-0-0.jpg',
+        duration: 178,
+        durationFormatted: '2:58',
+        releaseYear: '2019',
+        genre: 'Synthpop',
+        badge: 'Top Hit',
+        streams: '+2.3 Bilhões'
+      },
+      {
+        rank: 20,
+        title: 'Viva La Vida',
+        artist: 'Coldplay',
+        album: 'Viva La Vida or Death and All His Friends',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/03ea639a04a552bfefef3593b490f23a/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/03ea639a04a552bfefef3593b490f23a/250x250-000000-80-0-0.jpg',
+        duration: 242,
+        durationFormatted: '4:02',
+        releaseYear: '2008',
+        genre: 'Baroque Pop / Rock',
+        badge: 'Top Hit',
+        streams: '+2.4 Bilhões'
+      }
+    ]
+  },
+  billions: {
+    id: 'billions',
+    title: 'Spotify Billions Club',
+    subtitle: 'As canções mais transmitidas de toda a era do streaming',
+    icon: 'gem',
+    tracks: [
+      {
+        rank: 1,
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+        album: 'After Hours',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/250x250-000000-80-0-0.jpg',
+        duration: 200,
+        durationFormatted: '3:20',
+        releaseYear: '2020',
+        genre: 'Synthpop',
+        badge: '💎 4.3B Plays',
+        streams: '4.35 Bilhões'
+      },
+      {
+        rank: 2,
+        title: 'Shape of You',
+        artist: 'Ed Sheeran',
+        album: '÷ (Divide)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/250x250-000000-80-0-0.jpg',
+        duration: 233,
+        durationFormatted: '3:53',
+        releaseYear: '2017',
+        genre: 'Pop',
+        badge: '💎 4.0B Plays',
+        streams: '4.02 Bilhões'
+      },
+      {
+        rank: 3,
+        title: 'Someone You Loved',
+        artist: 'Lewis Capaldi',
+        album: 'Divinely Uninspired',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/7df47321e8e45ea73145455913e61c94/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/7df47321e8e45ea73145455913e61c94/250x250-000000-80-0-0.jpg',
+        duration: 182,
+        durationFormatted: '3:02',
+        releaseYear: '2019',
+        genre: 'Pop',
+        badge: '💎 3.6B Plays',
+        streams: '3.62 Bilhões'
+      },
+      {
+        rank: 4,
+        title: 'Starboy',
+        artist: 'The Weeknd ft. Daft Punk',
+        album: 'Starboy',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/6c20842841cf98f01b17a523a2f3a677/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/6c20842841cf98f01b17a523a2f3a677/250x250-000000-80-0-0.jpg',
+        duration: 230,
+        durationFormatted: '3:50',
+        releaseYear: '2016',
+        genre: 'R&B / Electro',
+        badge: '💎 3.5B Plays',
+        streams: '3.51 Bilhões'
+      },
+      {
+        rank: 5,
+        title: 'One Dance',
+        artist: 'Drake ft. Wizkid & Kyla',
+        album: 'Views',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/2c56a81e3a985dcfcaee47444b0e5ee2/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/2c56a81e3a985dcfcaee47444b0e5ee2/250x250-000000-80-0-0.jpg',
+        duration: 173,
+        durationFormatted: '2:53',
+        releaseYear: '2016',
+        genre: 'Afrobeats / Dancehall',
+        badge: '💎 3.1B Plays',
+        streams: '3.18 Bilhões'
+      },
+      {
+        rank: 6,
+        title: 'Yellow',
+        artist: 'Coldplay',
+        album: 'Parachutes',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4bb73dbd64b1981a8b6f38efd43e5a31/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4bb73dbd64b1981a8b6f38efd43e5a31/250x250-000000-80-0-0.jpg',
+        duration: 269,
+        durationFormatted: '4:29',
+        releaseYear: '2000',
+        genre: 'Alternative Rock',
+        badge: '💎 2.8B Plays',
+        streams: '2.84 Bilhões'
+      },
+      {
+        rank: 7,
+        title: 'Watermelon Sugar',
+        artist: 'Harry Styles',
+        album: 'Fine Line',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/9be6d5b0bfcf1221b2185d9c79f97fc7/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/9be6d5b0bfcf1221b2185d9c79f97fc7/250x250-000000-80-0-0.jpg',
+        duration: 174,
+        durationFormatted: '2:54',
+        releaseYear: '2019',
+        genre: 'Pop / Funk',
+        badge: '💎 2.8B Plays',
+        streams: '2.81 Bilhões'
+      },
+      {
+        rank: 8,
+        title: "Don't Start Now",
+        artist: 'Dua Lipa',
+        album: 'Future Nostalgia',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/a0db2fc28d30e55648c66e746a5be431/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/a0db2fc28d30e55648c66e746a5be431/250x250-000000-80-0-0.jpg',
+        duration: 183,
+        durationFormatted: '3:03',
+        releaseYear: '2019',
+        genre: 'Nu-Disco',
+        badge: '💎 2.7B Plays',
+        streams: '2.74 Bilhões'
+      },
+      {
+        rank: 9,
+        title: 'Lucid Dreams',
+        artist: 'Juice WRLD',
+        album: 'Goodbye & Good Riddance',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/0177b9d799047970894be6bc3e26bb5c/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/0177b9d799047970894be6bc3e26bb5c/250x250-000000-80-0-0.jpg',
+        duration: 239,
+        durationFormatted: '3:59',
+        releaseYear: '2018',
+        genre: 'Emo Rap',
+        badge: '💎 2.7B Plays',
+        streams: '2.70 Bilhões'
+      },
+      {
+        rank: 10,
+        title: 'Photograph',
+        artist: 'Ed Sheeran',
+        album: 'x (Multiply)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4597b830e28e67a0ee0038da1cf4d8df/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4597b830e28e67a0ee0038da1cf4d8df/250x250-000000-80-0-0.jpg',
+        duration: 258,
+        durationFormatted: '4:18',
+        releaseYear: '2014',
+        genre: 'Pop / Acoustic',
+        badge: '💎 2.6B Plays',
+        streams: '2.63 Bilhões'
+      },
+      {
+        rank: 11,
+        title: 'Thinking Out Loud',
+        artist: 'Ed Sheeran',
+        album: 'x (Multiply)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4597b830e28e67a0ee0038da1cf4d8df/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4597b830e28e67a0ee0038da1cf4d8df/250x250-000000-80-0-0.jpg',
+        duration: 281,
+        durationFormatted: '4:41',
+        releaseYear: '2014',
+        genre: 'Soul / Pop',
+        badge: '💎 2.5B Plays',
+        streams: '2.57 Bilhões'
+      },
+      {
+        rank: 12,
+        title: 'Something Just Like This',
+        artist: 'The Chainsmokers & Coldplay',
+        album: 'Memories...Do Not Open',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/898d9ad7bc9103c62dc51bcfa39722ea/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/898d9ad7bc9103c62dc51bcfa39722ea/250x250-000000-80-0-0.jpg',
+        duration: 247,
+        durationFormatted: '4:07',
+        releaseYear: '2017',
+        genre: 'EDM / Pop',
+        badge: '💎 2.5B Plays',
+        streams: '2.55 Bilhões'
+      },
+      {
+        rank: 13,
+        title: 'Take Me to Church',
+        artist: 'Hozier',
+        album: 'Hozier (Special Edition)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/1ae9a04f447915ec18c5025a1b329434/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/1ae9a04f447915ec18c5025a1b329434/250x250-000000-80-0-0.jpg',
+        duration: 242,
+        durationFormatted: '4:02',
+        releaseYear: '2013',
+        genre: 'Blues Rock / Soul',
+        badge: '💎 2.5B Plays',
+        streams: '2.52 Bilhões'
+      },
+      {
+        rank: 14,
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        album: 'A Night at the Opera',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/5bbfab8ae2def08b9d58932b5e6121a4/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/5bbfab8ae2def08b9d58932b5e6121a4/250x250-000000-80-0-0.jpg',
+        duration: 354,
+        durationFormatted: '5:54',
+        releaseYear: '1975',
+        genre: 'Rock Clássico',
+        badge: '💎 2.6B Plays',
+        streams: '2.64 Bilhões'
+      },
+      {
+        rank: 15,
+        title: 'Lovely',
+        artist: 'Billie Eilish & Khalid',
+        album: '13 Reasons Why (Season 2)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/372cbfa10c017bc389d460cefa0c2ba0/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/372cbfa10c017bc389d460cefa0c2ba0/250x250-000000-80-0-0.jpg',
+        duration: 200,
+        durationFormatted: '3:20',
+        releaseYear: '2018',
+        genre: 'Chamber Pop',
+        badge: '💎 2.9B Plays',
+        streams: '2.91 Bilhões'
+      },
+      {
+        rank: 16,
+        title: "Say You Won't Let Go",
+        artist: 'James Arthur',
+        album: 'Back from the Edge',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/639fa4f5fa4eeea7cf0d6aa0d5926ec3/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/639fa4f5fa4eeea7cf0d6aa0d5926ec3/250x250-000000-80-0-0.jpg',
+        duration: 211,
+        durationFormatted: '3:31',
+        releaseYear: '2016',
+        genre: 'Pop / Acoustic',
+        badge: '💎 2.8B Plays',
+        streams: '2.83 Bilhões'
+      },
+      {
+        rank: 17,
+        title: 'Perfect',
+        artist: 'Ed Sheeran',
+        album: '÷ (Divide)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/4bfca496f86dbfa873099903901bbf84/250x250-000000-80-0-0.jpg',
+        duration: 263,
+        durationFormatted: '4:23',
+        releaseYear: '2017',
+        genre: 'Romantic Pop',
+        badge: '💎 3.0B Plays',
+        streams: '3.04 Bilhões'
+      },
+      {
+        rank: 18,
+        title: 'Counting Stars',
+        artist: 'OneRepublic',
+        album: 'Native',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/f03e6d8a39744cba8f075d5b7a58a741/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/f03e6d8a39744cba8f075d5b7a58a741/250x250-000000-80-0-0.jpg',
+        duration: 257,
+        durationFormatted: '4:17',
+        releaseYear: '2013',
+        genre: 'Pop Rock',
+        badge: '💎 2.7B Plays',
+        streams: '2.72 Bilhões'
+      },
+      {
+        rank: 19,
+        title: 'Riptide',
+        artist: 'Vance Joy',
+        album: 'Dream Your Life Away',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/bcde94d5fa038ffbe46522c070c53835/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/bcde94d5fa038ffbe46522c070c53835/250x250-000000-80-0-0.jpg',
+        duration: 204,
+        durationFormatted: '3:24',
+        releaseYear: '2013',
+        genre: 'Indie Folk',
+        badge: '💎 2.4B Plays',
+        streams: '2.44 Bilhões'
+      },
+      {
+        rank: 20,
+        title: 'Wake Me Up',
+        artist: 'Avicii',
+        album: 'True',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/fe19da98894df012ad788734e5658e49/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/fe19da98894df012ad788734e5658e49/250x250-000000-80-0-0.jpg',
+        duration: 247,
+        durationFormatted: '4:07',
+        releaseYear: '2013',
+        genre: 'EDM / Folktronica',
+        badge: '💎 2.4B Plays',
+        streams: '2.45 Bilhões'
+      }
+    ]
+  },
+  legends: {
+    id: 'legends',
+    title: 'Lendas Mundiais do Rock & Pop',
+    subtitle: 'Obras-primas atemporais reverenciadas por gerações',
+    icon: 'crown',
+    tracks: [
+      {
+        rank: 1,
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        album: 'A Night at the Opera',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/5bbfab8ae2def08b9d58932b5e6121a4/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/5bbfab8ae2def08b9d58932b5e6121a4/250x250-000000-80-0-0.jpg',
+        duration: 354,
+        durationFormatted: '5:54',
+        releaseYear: '1975',
+        genre: 'Classic Rock / Opera Rock',
+        badge: '👑 Masterpiece',
+        streams: '+2.5 Bilhões'
+      },
+      {
+        rank: 2,
+        title: 'Billie Jean',
+        artist: 'Michael Jackson',
+        album: 'Thriller',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/a894676100572e9a560bf9735d45089f/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/a894676100572e9a560bf9735d45089f/250x250-000000-80-0-0.jpg',
+        duration: 294,
+        durationFormatted: '4:54',
+        releaseYear: '1982',
+        genre: 'Pop / Funk',
+        badge: '👑 Rei do Pop',
+        streams: '+2.1 Bilhões'
+      },
+      {
+        rank: 3,
+        title: 'Back In Black',
+        artist: 'AC/DC',
+        album: 'Back In Black',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/ec1d1b327b0c36b4eb42ee86f68e9e1c/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/ec1d1b327b0c36b4eb42ee86f68e9e1c/250x250-000000-80-0-0.jpg',
+        duration: 255,
+        durationFormatted: '4:15',
+        releaseYear: '1980',
+        genre: 'Hard Rock',
+        badge: '👑 Hard Rock Classic',
+        streams: '+1.8 Bilhões'
+      },
+      {
+        rank: 4,
+        title: 'Hotel California',
+        artist: 'Eagles',
+        album: 'Hotel California (2013 Remaster)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/2ee6bf9ba3783a375a0df8dca2161bf2/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/2ee6bf9ba3783a375a0df8dca2161bf2/250x250-000000-80-0-0.jpg',
+        duration: 391,
+        durationFormatted: '6:31',
+        releaseYear: '1976',
+        genre: 'Classic Rock',
+        badge: '👑 Lenda',
+        streams: '+1.7 Bilhões'
+      },
+      {
+        rank: 5,
+        title: "Sweet Child O' Mine",
+        artist: "Guns N' Roses",
+        album: 'Appetite For Destruction',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/37aa90a0fc7c97f4fa1160a26e8ad95c/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/37aa90a0fc7c97f4fa1160a26e8ad95c/250x250-000000-80-0-0.jpg',
+        duration: 356,
+        durationFormatted: '5:56',
+        releaseYear: '1987',
+        genre: 'Hard Rock',
+        badge: '👑 Lenda',
+        streams: '+2.0 Bilhões'
+      },
+      {
+        rank: 6,
+        title: 'Smells Like Teen Spirit',
+        artist: 'Nirvana',
+        album: 'Nevermind (Remastered)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/84f938d63189912be2fef7645b23b378/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/84f938d63189912be2fef7645b23b378/250x250-000000-80-0-0.jpg',
+        duration: 301,
+        durationFormatted: '5:01',
+        releaseYear: '1991',
+        genre: 'Grunge / Rock',
+        badge: '👑 Grunge Icon',
+        streams: '+2.2 Bilhões'
+      },
+      {
+        rank: 7,
+        title: 'Stairway to Heaven',
+        artist: 'Led Zeppelin',
+        album: 'Led Zeppelin IV',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/9338f223846e492ca47eec0fa3d00236/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/9338f223846e492ca47eec0fa3d00236/250x250-000000-80-0-0.jpg',
+        duration: 482,
+        durationFormatted: '8:02',
+        releaseYear: '1971',
+        genre: 'Classic Rock / Hard Rock',
+        badge: '👑 Masterpiece',
+        streams: '+1.5 Bilhões'
+      },
+      {
+        rank: 8,
+        title: 'Comfortably Numb',
+        artist: 'Pink Floyd',
+        album: 'The Wall',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/fa681f215fc4b121e737c35520a02efc/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/fa681f215fc4b121e737c35520a02efc/250x250-000000-80-0-0.jpg',
+        duration: 382,
+        durationFormatted: '6:22',
+        releaseYear: '1979',
+        genre: 'Progressive Rock',
+        badge: '👑 Solo Lendário',
+        streams: '+1.4 Bilhões'
+      },
+      {
+        rank: 9,
+        title: 'Hey Jude',
+        artist: 'The Beatles',
+        album: '1 (2015 Version)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/36423cbf7553b49e0b190f8981f9b3c9/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/36423cbf7553b49e0b190f8981f9b3c9/250x250-000000-80-0-0.jpg',
+        duration: 431,
+        durationFormatted: '7:11',
+        releaseYear: '1968',
+        genre: 'Classic Rock / Pop',
+        badge: '👑 Fab Four',
+        streams: '+1.6 Bilhões'
+      },
+      {
+        rank: 10,
+        title: "Livin' On A Prayer",
+        artist: 'Bon Jovi',
+        album: 'Slippery When Wet',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/b41a293b66d8f8d55d215d2a23336d33/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/b41a293b66d8f8d55d215d2a23336d33/250x250-000000-80-0-0.jpg',
+        duration: 250,
+        durationFormatted: '4:10',
+        releaseYear: '1986',
+        genre: 'Glam Metal / Rock',
+        badge: '👑 Hino do Rock',
+        streams: '+1.7 Bilhões'
+      },
+      {
+        rank: 11,
+        title: 'Dream On',
+        artist: 'Aerosmith',
+        album: 'Aerosmith',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/ce890fc253bfe5d9ee72a297905f8846/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/ce890fc253bfe5d9ee72a297905f8846/250x250-000000-80-0-0.jpg',
+        duration: 268,
+        durationFormatted: '4:28',
+        releaseYear: '1973',
+        genre: 'Hard Rock',
+        badge: '👑 Power Ballad',
+        streams: '+1.3 Bilhões'
+      },
+      {
+        rank: 12,
+        title: 'Wonderwall',
+        artist: 'Oasis',
+        album: "(What's the Story) Morning Glory?",
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/d5a9d681283e3519c72e276495be0458/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/d5a9d681283e3519c72e276495be0458/250x250-000000-80-0-0.jpg',
+        duration: 258,
+        durationFormatted: '4:18',
+        releaseYear: '1995',
+        genre: 'Britpop / Rock',
+        badge: '👑 Hino Britpop',
+        streams: '+2.1 Bilhões'
+      },
+      {
+        rank: 13,
+        title: 'Every Breath You Take',
+        artist: 'The Police',
+        album: 'Synchronicity',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/fa6e927c978000c0f75747683ca54db4/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/fa6e927c978000c0f75747683ca54db4/250x250-000000-80-0-0.jpg',
+        duration: 253,
+        durationFormatted: '4:13',
+        releaseYear: '1983',
+        genre: 'New Wave / Rock',
+        badge: '👑 Clássico',
+        streams: '+2.2 Bilhões'
+      },
+      {
+        rank: 14,
+        title: 'Under the Bridge',
+        artist: 'Red Hot Chili Peppers',
+        album: 'Blood Sugar Sex Magik',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/84f3c75d4013143c7b275bfbfad1ec7e/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/84f3c75d4013143c7b275bfbfad1ec7e/250x250-000000-80-0-0.jpg',
+        duration: 264,
+        durationFormatted: '4:24',
+        releaseYear: '1991',
+        genre: 'Alternative Rock',
+        badge: '👑 RHCP Clássico',
+        streams: '+1.6 Bilhões'
+      },
+      {
+        rank: 15,
+        title: "Don't Stop Believin'",
+        artist: 'Journey',
+        album: 'Escape',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/786a9f4d1e2e132077e6065538e146eb/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/786a9f4d1e2e132077e6065538e146eb/250x250-000000-80-0-0.jpg',
+        duration: 251,
+        durationFormatted: '4:11',
+        releaseYear: '1981',
+        genre: 'Arena Rock',
+        badge: '👑 Hino Eterno',
+        streams: '+1.9 Bilhões'
+      },
+      {
+        rank: 16,
+        title: 'In the End',
+        artist: 'Linkin Park',
+        album: 'Hybrid Theory',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/88fa6e89f81ca9940ef90a18413b5ee0/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/88fa6e89f81ca9940ef90a18413b5ee0/250x250-000000-80-0-0.jpg',
+        duration: 216,
+        durationFormatted: '3:36',
+        releaseYear: '2000',
+        genre: 'Nu Metal / Alt Rock',
+        badge: '👑 Ícone dos Anos 2000',
+        streams: '+2.0 Bilhões'
+      },
+      {
+        rank: 17,
+        title: 'Highway to Hell',
+        artist: 'AC/DC',
+        album: 'Highway to Hell',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/15cebcfe21980839e9cefb1e5b1eb1fb/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/15cebcfe21980839e9cefb1e5b1eb1fb/250x250-000000-80-0-0.jpg',
+        duration: 208,
+        durationFormatted: '3:28',
+        releaseYear: '1979',
+        genre: 'Hard Rock',
+        badge: '👑 AC/DC',
+        streams: '+1.5 Bilhões'
+      },
+      {
+        rank: 18,
+        title: 'November Rain',
+        artist: "Guns N' Roses",
+        album: 'Use Your Illusion I',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/b489be9ba562c1ec4e1f7ec84bc1912a/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/b489be9ba562c1ec4e1f7ec84bc1912a/250x250-000000-80-0-0.jpg',
+        duration: 537,
+        durationFormatted: '8:57',
+        releaseYear: '1991',
+        genre: 'Hard Rock / Symphonic',
+        badge: '👑 Épico',
+        streams: '+1.3 Bilhões'
+      },
+      {
+        rank: 19,
+        title: 'Enter Sandman',
+        artist: 'Metallica',
+        album: 'Metallica (The Black Album)',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/6c65cece49377488baee3165b4c483c6/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/6c65cece49377488baee3165b4c483c6/250x250-000000-80-0-0.jpg',
+        duration: 331,
+        durationFormatted: '5:31',
+        releaseYear: '1991',
+        genre: 'Heavy Metal',
+        badge: '👑 Metal Clássico',
+        streams: '+1.4 Bilhões'
+      },
+      {
+        rank: 20,
+        title: 'Beat It',
+        artist: 'Michael Jackson',
+        album: 'Thriller',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/a894676100572e9a560bf9735d45089f/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/a894676100572e9a560bf9735d45089f/250x250-000000-80-0-0.jpg',
+        duration: 258,
+        durationFormatted: '4:18',
+        releaseYear: '1982',
+        genre: 'Pop / Hard Rock',
+        badge: '👑 Solo Van Halen',
+        streams: '+1.5 Bilhões'
+      }
+    ]
+  },
+  indie: {
+    id: 'indie',
+    title: 'Músicas Livres & Domínio Público',
+    subtitle: 'Obras de licença aberta, domínio público e download 100% legal',
+    icon: 'sparkles',
+    tracks: [
+      {
+        rank: 1,
+        title: 'Fade',
+        artist: 'Alan Walker',
+        album: 'NCS: Uplifting',
+        albumCover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=150&q=80',
+        duration: 264,
+        durationFormatted: '4:24',
+        releaseYear: '2014',
+        genre: 'Electronic / Electro House',
+        badge: '🍃 Creative Commons',
+        license: 'Royalty-Free / NoCopyrightSounds',
+        streams: '+500M Plays'
+      },
+      {
+        rank: 2,
+        title: 'Hope',
+        artist: 'Tobu',
+        album: 'Tobu Official Releases',
+        albumCover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=150&q=80',
+        duration: 286,
+        durationFormatted: '4:46',
+        releaseYear: '2014',
+        genre: 'Progressive House',
+        badge: '🍃 Creative Commons',
+        license: 'Royalty-Free / NCS',
+        streams: '+200M Plays'
+      },
+      {
+        rank: 3,
+        title: 'Carefree',
+        artist: 'Kevin MacLeod',
+        album: 'Incompetech Library',
+        albumCover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&q=80',
+        duration: 205,
+        durationFormatted: '3:25',
+        releaseYear: '2014',
+        genre: 'Acoustic / Instrumental',
+        badge: '🍃 CC BY 4.0',
+        license: 'Creative Commons Attribution',
+        streams: '+100M Usos'
+      },
+      {
+        rank: 4,
+        title: 'Dreams',
+        artist: 'Joakim Karud',
+        album: 'Chillhop Beats',
+        albumCover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=150&q=80',
+        duration: 180,
+        durationFormatted: '3:00',
+        releaseYear: '2016',
+        genre: 'Chillhop / Lo-Fi',
+        badge: '🍃 Free Stream / FMA',
+        license: 'SoundCloud / Free Download',
+        streams: '+80M Plays'
+      },
+      {
+        rank: 5,
+        title: 'The Spectre',
+        artist: 'Alan Walker',
+        album: 'NCS Collection',
+        albumCover: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=150&q=80',
+        duration: 206,
+        durationFormatted: '3:26',
+        releaseYear: '2015',
+        genre: 'Electro House',
+        badge: '🍃 Creative Commons',
+        license: 'NCS Release',
+        streams: '+350M Plays'
+      },
+      {
+        rank: 6,
+        title: 'Candyland',
+        artist: 'Tobu',
+        album: 'NCS Best Of',
+        albumCover: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=150&q=80',
+        duration: 198,
+        durationFormatted: '3:18',
+        releaseYear: '2014',
+        genre: 'Dance / Electronic',
+        badge: '🍃 Creative Commons',
+        license: 'NCS Release',
+        streams: '+180M Plays'
+      },
+      {
+        rank: 7,
+        title: 'Canon in D',
+        artist: 'Johann Pachelbel',
+        album: 'Baroque Classics (Public Domain)',
+        albumCover: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?w=150&q=80',
+        duration: 330,
+        durationFormatted: '5:30',
+        releaseYear: '1680',
+        genre: 'Clássico / Barroco',
+        badge: '🏛 Domínio Público',
+        license: 'Open Access / Public Domain',
+        streams: '+300M Plays'
+      },
+      {
+        rank: 8,
+        title: 'Moonlight Sonata (Sonata ao Luar)',
+        artist: 'Ludwig van Beethoven',
+        album: 'Piano Masterpieces',
+        albumCover: 'https://images.unsplash.com/photo-1520523839898-507125cd53c1?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1520523839898-507125cd53c1?w=150&q=80',
+        duration: 360,
+        durationFormatted: '6:00',
+        releaseYear: '1801',
+        genre: 'Clássico / Piano',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+450M Plays'
+      },
+      {
+        rank: 9,
+        title: 'Spring (As Quatro Estações - Primavera)',
+        artist: 'Antonio Vivaldi',
+        album: 'The Four Seasons',
+        albumCover: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=150&q=80',
+        duration: 215,
+        durationFormatted: '3:35',
+        releaseYear: '1725',
+        genre: 'Clássico / Orquestra',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+280M Plays'
+      },
+      {
+        rank: 10,
+        title: 'Clair de Lune',
+        artist: 'Claude Debussy',
+        album: 'Suite Bergamasque',
+        albumCover: 'https://images.unsplash.com/photo-1518972559570-7cc1309f3229?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1518972559570-7cc1309f3229?w=150&q=80',
+        duration: 310,
+        durationFormatted: '5:10',
+        releaseYear: '1905',
+        genre: 'Impressionismo / Piano',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+320M Plays'
+      },
+      {
+        rank: 11,
+        title: 'Symphony No. 5 in C Minor',
+        artist: 'Ludwig van Beethoven',
+        album: 'Orchestral Monuments',
+        albumCover: 'https://images.unsplash.com/photo-1513829596324-4bb2800c5efb?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1513829596324-4bb2800c5efb?w=150&q=80',
+        duration: 430,
+        durationFormatted: '7:10',
+        releaseYear: '1808',
+        genre: 'Clássico / Sinfônico',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+380M Plays'
+      },
+      {
+        rank: 12,
+        title: 'Air on the G String',
+        artist: 'Johann Sebastian Bach',
+        album: 'Orchestral Suite No. 3',
+        albumCover: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=150&q=80',
+        duration: 270,
+        durationFormatted: '4:30',
+        releaseYear: '1730',
+        genre: 'Barroco / Cordas',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+260M Plays'
+      },
+      {
+        rank: 13,
+        title: 'Nocturne Op. 9 No. 2',
+        artist: 'Frédéric Chopin',
+        album: 'Chopin Nocturnes',
+        albumCover: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=150&q=80',
+        duration: 275,
+        durationFormatted: '4:35',
+        releaseYear: '1832',
+        genre: 'Romântico / Piano',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+390M Plays'
+      },
+      {
+        rank: 14,
+        title: 'Gymnopédie No. 1',
+        artist: 'Erik Satie',
+        album: 'Three Gymnopédies',
+        albumCover: 'https://images.unsplash.com/photo-1445985543468-79086c88ff87?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1445985543468-79086c88ff87?w=150&q=80',
+        duration: 200,
+        durationFormatted: '3:20',
+        releaseYear: '1888',
+        genre: 'Ambiente / Clássico',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+210M Plays'
+      },
+      {
+        rank: 15,
+        title: 'Monkeys Spinning Monkeys',
+        artist: 'Kevin MacLeod',
+        album: 'Comedy Classics',
+        albumCover: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=150&q=80',
+        duration: 125,
+        durationFormatted: '2:05',
+        releaseYear: '2014',
+        genre: 'Fun / Instrumental',
+        badge: '🍃 CC BY 3.0',
+        license: 'Incompetech Creative Commons',
+        streams: '+1.0 Bilhão de Usos'
+      }
+    ]
+  }
+};
+
+/**
+ * Retorna as coleções de tendências globais
+ * @param {string} category 'billboard_hot100' | 'spotify_billions' | 'legends_rock_pop' | 'free_legal_music' | 'all'
+ */
+function getGlobalCharts(category = 'billboard_hot100') {
+  let catKey = (category || 'billboard').toLowerCase();
+  if (catKey === 'billboard_hot100') catKey = 'billboard';
+  if (catKey === 'spotify_billions') catKey = 'billions';
+  if (catKey === 'legends_rock_pop') catKey = 'legends';
+  if (catKey === 'free_legal_music') catKey = 'indie';
+
+  if (catKey === 'all') {
+    return {
+      success: true,
+      categories: Object.keys(GLOBAL_CHARTS_DATA).map(k => ({
+        id: GLOBAL_CHARTS_DATA[k].id,
+        title: GLOBAL_CHARTS_DATA[k].title,
+        subtitle: GLOBAL_CHARTS_DATA[k].subtitle,
+        totalTracks: GLOBAL_CHARTS_DATA[k].tracks.length
+      })),
+      current: GLOBAL_CHARTS_DATA.billboard
+    };
+  }
+
+  const selected = GLOBAL_CHARTS_DATA[catKey] || GLOBAL_CHARTS_DATA.billboard;
+  return {
+    success: true,
+    id: selected.id,
+    title: selected.title,
+    subtitle: selected.subtitle,
+    description: selected.subtitle,
+    icon: selected.icon,
+    tracks: selected.tracks.map((t, index) => ({
+      ...t,
+      id: `chart_${selected.id}_${index + 1}`,
+      chartRank: t.rank,
+      rankingPosition: t.rank,
+      chartMilestone: t.streams || t.badge,
+      source: 'Global Chart',
+      sources: ['Global Chart', 'Deezer', 'Spotify'],
+      previewUrl: `/api/stream/yt/search?q=${encodeURIComponent(`${t.artist} - ${t.title}`)}`
+    }))
+  };
+}
+
+/**
+ * Gera links diretos e legítimos para plataformas de streaming e lojas digitais oficiais
+ * @param {string} artist 
+ * @param {string} title 
+ */
+function generateLegalPlatformLinks(artist, title) {
+  const cleanArtist = (artist || '').trim();
+  const cleanTitle = (title || '').trim();
+  const query = encodeURIComponent(`${cleanArtist} ${cleanTitle}`.trim());
+
+  const spotifyUrl = `https://open.spotify.com/search/${query}`;
+  const appleMusicUrl = `https://music.apple.com/us/search?term=${query}`;
+  const amazonMusicUrl = `https://music.amazon.com/search/${query}`;
+  const youtubeMusicUrl = `https://music.youtube.com/search?q=${query}`;
+  const bandcampUrl = `https://bandcamp.com/search?q=${query}`;
+  const deezerUrl = `https://www.deezer.com/search/${query}`;
+
+  const platforms = [
+    {
+      name: 'Spotify',
+      type: 'Streaming Oficial',
+      badge: 'Streaming & Offline',
+      url: spotifyUrl,
+      description: 'Ouça em streaming de alta fidelidade e baixe no app oficial para reprodução offline'
+    },
+    {
+      name: 'Apple Music / iTunes Store',
+      type: 'Streaming & Compra',
+      badge: 'AAC 256k / iTunes',
+      url: appleMusicUrl,
+      description: 'Ouça em áudio espacial Lossless no Apple Music ou compre em AAC 256 kbps na iTunes Store'
+    },
+    {
+      name: 'Amazon Music Digital',
+      type: 'Compra Direta',
+      badge: 'MP3 320k sem DRM',
+      url: amazonMusicUrl,
+      description: 'Compre faixas e álbuns em MP3 320 kbps livre de DRM para manter no seu computador para sempre'
+    },
+    {
+      name: 'YouTube Music',
+      type: 'Streaming Oficial',
+      badge: 'Web & App',
+      url: youtubeMusicUrl,
+      description: 'Clipes oficiais, faixas de estúdio e transmissões ao vivo de alta qualidade'
+    },
+    {
+      name: 'Bandcamp',
+      type: 'Loja Independente',
+      badge: 'FLAC / Apoio Direto',
+      url: bandcampUrl,
+      description: 'Apoie o artista diretamente e faça download em FLAC Lossless, WAV e MP3 320 kbps sem DRM'
+    },
+    {
+      name: 'Deezer',
+      type: 'Streaming Oficial',
+      badge: 'Hi-Fi FLAC',
+      url: deezerUrl,
+      description: 'Transmissão em fidelidade Hi-Fi 16-Bit FLAC com letras sincronizadas'
+    }
+  ];
+
+  return {
+    success: true,
+    artist: cleanArtist,
+    title: cleanTitle,
+    platforms,
+    links: {
+      spotify: spotifyUrl,
+      appleMusic: appleMusicUrl,
+      amazonMusic: amazonMusicUrl,
+      youtubeMusic: youtubeMusicUrl,
+      bandcamp: bandcampUrl,
+      deezer: deezerUrl
+    },
+    spotify: spotifyUrl,
+    appleMusic: appleMusicUrl,
+    amazonMusic: amazonMusicUrl,
+    youtubeMusic: youtubeMusicUrl,
+    bandcamp: bandcampUrl,
+    deezer: deezerUrl
   };
 }
 
@@ -1136,6 +2404,8 @@ module.exports = {
   getArtistDiscographyAlbums,
   getAlbumDetailsAndTracks,
   getTopTracksByGenre,
+  getGlobalCharts,
+  generateLegalPlatformLinks,
   searchTracks,
   searchArtists,
   searchUnified,

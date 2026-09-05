@@ -88,7 +88,7 @@ router.get('/artists/search', async (req, res) => {
     if (!q) {
       return res.json({ success: true, data: [] });
     }
-    const artists = await musicService.searchArtists(q, parseInt(limit, 10) || 20);
+    const artists = await musicService.searchArtists(q, parseInt(limit, 10) || 100);
     res.json({ success: true, data: artists });
   } catch (error) {
     console.error('Erro na rota /api/artists/search:', error);
@@ -231,7 +231,7 @@ router.get('/album/:albumId/tracks', async (req, res) => {
 router.get('/genre/top', async (req, res) => {
   try {
     const { genreId, limit } = req.query;
-    const result = await musicService.getTopTracksByGenre(genreId || 0, parseInt(limit, 10) || 50);
+    const result = await musicService.getTopTracksByGenre(genreId || 0, parseInt(limit, 10) || 100);
     res.json({ success: true, data: result });
   } catch (error) {
     console.error('Erro na rota /genre/top:', error);
@@ -247,7 +247,7 @@ router.get('/genre/top', async (req, res) => {
 router.get('/search', async (req, res) => {
   try {
     const { q, limit } = req.query;
-    const result = await musicService.searchUnified(q || '', parseInt(limit, 10) || 30);
+    const result = await musicService.searchUnified(q || '', parseInt(limit, 10) || 100);
     res.json({ success: true, data: result });
   } catch (error) {
     console.error('Erro na rota /search:', error);
@@ -285,7 +285,7 @@ router.post('/download/auto', async (req, res) => {
  */
 router.post('/download/batch', async (req, res) => {
   try {
-    const { tracks } = req.body;
+    const { tracks, format, bitrate } = req.body;
     if (!Array.isArray(tracks) || tracks.length === 0) {
       return res.status(400).json({
         success: false,
@@ -293,9 +293,13 @@ router.post('/download/batch', async (req, res) => {
       });
     }
 
-    // Executa os downloads via fila inteligente
+    // Executa os downloads via fila inteligente repassando formato e qualidade
     const results = await Promise.allSettled(
-      tracks.map(t => downloadService.downloadTrackToFolder(t))
+      tracks.map(t => downloadService.downloadTrackToFolder({
+        ...t,
+        format: t.format || format,
+        bitrate: t.bitrate || bitrate
+      }))
     );
 
     const completed = [];
@@ -643,13 +647,45 @@ router.get('/downloads/stream/:fileName', (req, res) => {
  * POST /api/downloads/tags/update
  * Atualiza os metadados (Tags ID3) de uma faixa e renomeia o arquivo físico se necessário
  */
-router.post('/downloads/tags/update', (req, res) => {
+router.post('/downloads/tags/update', async (req, res) => {
   try {
-    const updated = downloadService.updateTrackTags(req.body);
+    const updated = await downloadService.updateTrackTags(req.body);
     res.json({ success: true, data: updated });
   } catch (error) {
     console.error('Erro na rota /api/downloads/tags/update:', error);
     res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/downloads/metadata/sync-all
+ * Sincroniza e grava fisicamente tags ID3v2.3 e capas em todas as músicas salvas na pasta
+ */
+router.post('/downloads/metadata/sync-all', async (req, res) => {
+  try {
+    const result = await downloadService.syncAllFolderMetadata();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/metadata/sync-all:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/downloads/metadata/sync-track
+ * Sincroniza e grava tags ID3v2.3 em uma faixa específica da pasta
+ */
+router.post('/downloads/metadata/sync-track', async (req, res) => {
+  try {
+    const { fileName } = req.body;
+    if (!fileName) {
+      return res.status(400).json({ success: false, error: 'Nome do arquivo não fornecido.' });
+    }
+    const result = await downloadService.syncSingleTrackMetadata(fileName);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Erro na rota /api/downloads/metadata/sync-track:', error);
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
@@ -814,6 +850,39 @@ router.get('/stream/yt/:videoId', async (req, res) => {
     res.status(404).send('Áudio direto não encontrado.');
   } catch (error) {
     res.status(500).send(`Erro no streaming de áudio: ${error.message}`);
+  }
+});
+
+/**
+ * GET /api/charts/global
+ * Retorna as coleções de tendências e paradas mundiais (Billboard, Billions Club, Lendas, Independentes)
+ */
+router.get('/charts/global', (req, res) => {
+  try {
+    const category = req.query.category || 'billboard_hot100';
+    const chartsData = musicService.getGlobalCharts(category);
+    res.json(chartsData);
+  } catch (error) {
+    console.error('Erro na rota /api/charts/global:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/track/legal-links
+ * Retorna os links diretos para plataformas de streaming e lojas digitais legítimas
+ */
+router.get('/track/legal-links', (req, res) => {
+  try {
+    const { artist, title } = req.query;
+    if (!artist || !title) {
+      return res.status(400).json({ success: false, error: 'Artista e título são obrigatórios.' });
+    }
+    const result = musicService.generateLegalPlatformLinks(artist, title);
+    res.json(result);
+  } catch (error) {
+    console.error('Erro na rota /api/track/legal-links:', error);
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 

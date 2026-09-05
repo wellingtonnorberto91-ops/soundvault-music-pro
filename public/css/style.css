@@ -84,7 +84,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  padding-bottom: calc(var(--player-height) + 20px);
+  padding-bottom: calc(var(--player-height) + 48px);
 }
 
 /* ==========================================================================
@@ -1135,8 +1135,8 @@ body {
 
 .tracks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 16px;
 }
 
 /* Card Individual de Música */
@@ -1144,7 +1144,7 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--border-radius-md);
-  padding: 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   transition: all var(--transition-normal);
@@ -1182,7 +1182,7 @@ body {
   aspect-ratio: 1 / 1;
   border-radius: 10px;
   overflow: hidden;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   background: #181c30;
 }
 
@@ -1202,19 +1202,23 @@ body {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: rgba(13, 16, 28, 0.85);
-  backdrop-filter: blur(6px);
+  background: rgba(13, 16, 28, 0.88);
+  backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: var(--border-radius-full);
   display: flex;
   align-items: center;
   gap: 4px;
-  z-index: 2;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  z-index: 3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  max-width: 58%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .track-rank-badge.rank-top-1 {
@@ -1244,15 +1248,19 @@ body {
   background: rgba(16, 185, 129, 0.95);
   backdrop-filter: blur(6px);
   color: #ffffff;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: var(--border-radius-full);
   display: flex;
   align-items: center;
   gap: 4px;
-  z-index: 2;
+  z-index: 3;
   box-shadow: 0 2px 10px rgba(16, 185, 129, 0.5);
+  max-width: 40%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   animation: pulseGreen 2.5s infinite;
 }
 
@@ -1353,6 +1361,7 @@ body {
   flex-direction: column;
   gap: 8px;
   margin-top: auto;
+  width: 100%;
 }
 
 .btn-download-auto {
@@ -1365,9 +1374,9 @@ body {
   border: 1px solid rgba(139, 92, 246, 0.4);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  padding: 9px 12px;
+  padding: 8px 10px;
   border-radius: var(--border-radius-sm);
   cursor: pointer;
   transition: all var(--transition-normal);
@@ -1403,29 +1412,64 @@ body {
   color: #34d399;
 }
 
-.btn-download-direct {
+/* Barra de Ferramentas de Ações Secundárias do Card */
+.track-card-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: transparent;
-  border: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  text-decoration: none;
 }
 
-.btn-download-direct:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--text-muted);
+.btn-card-tool {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 5px 2px;
+  font-family: inherit;
+  font-size: 0.67rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--transition-fast);
+  text-align: center;
+  user-select: none;
+  min-height: 40px;
+}
+
+.btn-card-tool i, .btn-card-tool svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.btn-card-tool:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-card-tool.btn-tool-info {
+  border-color: rgba(52, 211, 153, 0.25);
+  color: #34d399;
+}
+
+.btn-card-tool.btn-tool-info:hover {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: #34d399;
+  color: #ffffff;
+}
+
+/* Compatibilidade Legada */
+.btn-card-add-pl, .btn-card-add-queue, .btn-card-info, .btn-download-direct {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* ==========================================================================
@@ -2460,29 +2504,30 @@ body {
 }
 
 .player-content {
-  max-width: 1320px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 20px;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
+  position: relative;
 }
 
 /* Esquerda: Info da Faixa */
 .player-track-info {
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: 280px;
-  min-width: 0;
+  gap: 12px;
+  flex: 0 1 260px;
+  min-width: 140px;
 }
 
 .player-cover-container {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   border-radius: 8px;
   overflow: hidden;
   background: #181c30;
@@ -2536,7 +2581,7 @@ body {
 }
 
 .player-title {
-  font-size: 0.92rem;
+  font-size: 0.90rem;
   font-weight: 700;
   color: #ffffff;
   white-space: nowrap;
@@ -2545,7 +2590,7 @@ body {
 }
 
 .player-artist {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -2554,12 +2599,14 @@ body {
 
 /* Centro: Controles & Barra */
 .player-controls-center {
-  flex: 1;
-  max-width: 560px;
+  flex: 1 1 auto;
+  max-width: 520px;
+  min-width: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  z-index: 5;
 }
 
 .player-buttons {
@@ -2665,40 +2712,49 @@ body {
 .player-actions-right {
   display: flex;
   align-items: center;
-  gap: 16px;
-  width: 280px;
+  gap: 8px;
+  flex: 0 1 auto;
   justify-content: flex-end;
+  min-width: 0;
+  z-index: 5;
 }
 
 .btn-player-download {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(139, 92, 246, 0.15);
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  color: var(--primary-light);
+  gap: 5px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.2));
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 6px 12px;
-  border-radius: var(--border-radius-sm);
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--border-radius-full);
   cursor: pointer;
   transition: all var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-player-download:hover {
-  background: var(--primary);
+  background: var(--success);
+  border-color: var(--success);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
 }
 
 .volume-container {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .volume-slider {
-  width: 90px;
+  width: 75px;
   height: 4px;
   appearance: none;
   background: rgba(255, 255, 255, 0.15);
@@ -2907,6 +2963,36 @@ body {
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
 }
 
+/* Botão de Gravação de Tags ID3 Físicas na Pasta */
+.btn-sync-metadata {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(236, 72, 153, 0.25));
+  border: 1px solid rgba(139, 92, 246, 0.5);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: var(--border-radius-full);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+}
+
+.btn-sync-metadata:hover {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+}
+
+.btn-sync-metadata.syncing {
+  opacity: 0.75;
+  cursor: wait;
+  pointer-events: none;
+}
+
 /* Estado na Fila dos Cards */
 .btn-download-auto.queued {
   background: rgba(245, 158, 11, 0.2);
@@ -2917,6 +3003,20 @@ body {
 /* ==========================================================================
    Responsividade
    ========================================================================== */
+@media (max-width: 1200px) {
+  .desktop-only {
+    display: none !important;
+  }
+  .btn-player-action-icon,
+  .btn-player-eq,
+  .btn-player-download {
+    padding: 0 !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    border-radius: 50% !important;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-title {
     font-size: 2rem;
@@ -3335,17 +3435,21 @@ body {
 .btn-player-eq {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 5px;
   background: rgba(139, 92, 246, 0.15);
   border: 1px solid rgba(139, 92, 246, 0.35);
   color: var(--primary-light);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 8px 14px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: var(--border-radius-full);
   cursor: pointer;
   transition: all var(--transition-normal);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-player-eq:hover {
@@ -4817,17 +4921,21 @@ body {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  padding: 8px 12px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: var(--border-radius-full);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 5px;
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   position: relative;
   transition: all var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-player-action-icon:hover {
@@ -5526,6 +5634,638 @@ body {
   transform: translateY(-1px);
 }
 
+/* ==========================================================================
+   Fase 18: UI/UX Pro Max - Histórico de Busca, Atalhos, Crossfade e Playlists
+   ========================================================================== */
 
+/* Dropdown de Histórico de Busca */
+.search-history-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: rgba(18, 22, 38, 0.96);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: var(--border-radius-md);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7), 0 0 20px rgba(139, 92, 246, 0.15);
+  z-index: 200;
+  overflow: hidden;
+  animation: slideDownFade 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
 
+@keyframes slideDownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.search-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.history-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a78bfa;
+}
+
+.btn-clear-history {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.btn-clear-history:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.search-history-list {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.search-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  gap: 12px;
+}
+
+.search-history-item:hover {
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.search-history-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.search-history-main i {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.btn-delete-history-item {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.btn-delete-history-item:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
+}
+
+/* Controles Extras do Equalizador: Crossfade e Formato */
+.eq-extra-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+  padding: 18px 20px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: var(--border-radius-md);
+}
+
+.eq-extra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eq-extra-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.eq-extra-icon {
+  width: 20px;
+  height: 20px;
+  color: #a78bfa;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.eq-extra-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: block;
+}
+
+.eq-extra-subtitle {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.eq-crossfade-slider-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.eq-horizontal-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  outline: none;
+  transition: background var(--transition-fast);
+}
+
+.eq-horizontal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.8);
+  transition: transform 0.15s ease;
+}
+
+.eq-horizontal-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.eq-crossfade-badge {
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--border-radius-sm);
+  min-width: 44px;
+  text-align: center;
+}
+
+.eq-format-select {
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: var(--border-radius-sm);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.eq-format-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.3);
+}
+
+/* Botão de Download da Playlist Completa */
+.btn-playlist-download-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.25));
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  color: #67e8f9;
+  padding: 10px 18px;
+  border-radius: var(--border-radius-md);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-normal);
+}
+
+.btn-playlist-download-all:hover {
+  background: linear-gradient(135deg, #06b6d4, #3b82f6);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
+  transform: translateY(-2px);
+}
+
+/* Modal do Guia Visual de Atalhos de Teclado */
+.shortcuts-modal-card {
+  max-width: 660px;
+}
+
+.shortcuts-modal-body {
+  padding: 24px 28px;
+}
+
+.shortcuts-intro {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px;
+}
+
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--border-radius-sm);
+  padding: 10px 14px;
+  transition: all var(--transition-fast);
+}
+
+.shortcut-item:hover {
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.3);
+  transform: translateY(-1px);
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+kbd {
+  display: inline-block;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.6);
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  padding: 4px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #c4b5fd;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  line-height: 1;
+}
+
+.shortcut-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shortcut-desc strong {
+  font-size: 0.82rem;
+  color: #ffffff;
+}
+
+.shortcut-desc span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Indicador de Foco e Glow no Player */
+.player-cover-img.is-playing {
+  animation: vinylRotate 20s linear infinite;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.5);
+}
+
+@keyframes vinylRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   HUB DE TENDÊNCIAS GLOBAIS & CHARTS MUNDIAIS (UI/UX PRO MAX)
+   ========================================================================== */
+
+.charts-filter-bar {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  border-radius: 18px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: fadeIn 0.3s ease;
+  flex-wrap: wrap;
+}
+
+.charts-type-chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chart-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+  padding: 9px 16px;
+  border-radius: 30px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.chart-chip:hover {
+  background: rgba(139, 92, 246, 0.15);
+  border-color: rgba(139, 92, 246, 0.4);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.chart-chip.active {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+  border-color: rgba(196, 181, 253, 0.5);
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(139, 92, 246, 0.45);
+  transform: translateY(-1px);
+}
+
+.chart-chip.active i {
+  color: #ffd700;
+}
+
+.charts-info-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  padding: 6px 12px;
+  border-radius: 20px;
+  letter-spacing: 0.2px;
+}
+
+/* Badges de Ranking nos Cards de Músicas dos Charts */
+.chart-rank-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  max-width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-rank-badge.rank-top1 {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  border: 1px solid #fef08a;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.6);
+}
+
+.chart-rank-badge.rank-top2 {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+  color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 0 12px rgba(148, 163, 184, 0.5);
+}
+
+.chart-rank-badge.rank-top3 {
+  background: linear-gradient(135deg, #b45309 0%, #78350f 100%);
+  color: #fef3c7;
+  border: 1px solid #fcd34d;
+  box-shadow: 0 0 12px rgba(180, 83, 9, 0.5);
+}
+
+.chart-rank-badge.rank-default {
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* ==========================================================================
+   HUB DE PLATAFORMAS LEGÍTIMAS & DOWNLOAD OFICIAL NO MODAL
+   ========================================================================== */
+
+.track-legal-platforms {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.legal-platforms-header {
+  margin-bottom: 14px;
+}
+
+.legal-platforms-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legal-platforms-title i {
+  color: #34d399;
+}
+
+.legal-platforms-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: block;
+  margin-top: 3px;
+}
+
+.legal-platforms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.platform-link-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.platform-link-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--platform-accent, #8b5cf6);
+  opacity: 0.8;
+  transition: width 0.25s ease;
+}
+
+.platform-link-card:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--platform-accent, #8b5cf6);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.platform-link-card:hover::before {
+  width: 6px;
+}
+
+.platform-card-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.platform-card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--platform-accent, #ffffff);
+}
+
+.platform-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.platform-card-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.platform-card-type {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.platform-card-arrow {
+  color: var(--text-muted);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.platform-link-card:hover .platform-card-arrow {
+  color: #ffffff;
+  transform: translateX(3px);
+}
+
+/* Temas por Plataforma */
+.platform-spotify {
+  --platform-accent: #1db954;
+}
+.platform-spotify:hover {
+  box-shadow: 0 6px 20px rgba(29, 185, 84, 0.25);
+}
+
+.platform-apple {
+  --platform-accent: #fa243c;
+}
+.platform-apple:hover {
+  box-shadow: 0 6px 20px rgba(250, 36, 60, 0.25);
+}
+
+.platform-amazon {
+  --platform-accent: #ff9900;
+}
+.platform-amazon:hover {
+  box-shadow: 0 6px 20px rgba(255, 153, 0, 0.25);
+}
+
+.platform-youtube {
+  --platform-accent: #ff0000;
+}
+.platform-youtube:hover {
+  box-shadow: 0 6px 20px rgba(255, 0, 0, 0.25);
+}
+
+.platform-bandcamp {
+  --platform-accent: #1da0c3;
+}
+.platform-bandcamp:hover {
+  box-shadow: 0 6px 20px rgba(29, 160, 195, 0.25);
+}
+
+.platform-deezer {
+  --platform-accent: #ef5466;
+}
+.platform-deezer:hover {
+  box-shadow: 0 6px 20px rgba(239, 84, 102, 0.25);
+}
 

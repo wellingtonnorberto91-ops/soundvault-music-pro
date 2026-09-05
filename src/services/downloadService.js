@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { exec } = require('child_process');
+const { exec, spawnSync } = require('child_process');
 const { EventEmitter } = require('events');
 const ytSearch = require('yt-search');
 const YTDlpWrap = require('yt-dlp-wrap').default;
@@ -74,6 +74,18 @@ ensureMusicFolderExists();
 // Verificação de Integridade e Limpeza de Incompletos (< 1 MB)
 // ==========================================================================
 const MIN_COMPLETE_FILE_SIZE = 1048576; // 1 MB mínimo para ser considerado áudio integral
+const SUPPORTED_AUDIO_EXTENSIONS = ['.mp3', '.flac', '.m4a', '.wav', '.aac'];
+
+/**
+ * Valida se um nome de arquivo possui extensão de áudio suportada
+ * @param {string} fileName 
+ * @returns {boolean}
+ */
+function isSupportedAudioFile(fileName) {
+  if (!fileName || typeof fileName !== 'string') return false;
+  const ext = path.extname(fileName).toLowerCase();
+  return SUPPORTED_AUDIO_EXTENSIONS.includes(ext);
+}
 
 /**
  * Analisa e limpa automaticamente arquivos corrompidos ou incompletos (< 1 MB)
@@ -89,7 +101,7 @@ function verifyAndCleanIncompleteTracks() {
     const files = fs.readdirSync(MUSIC_FOLDER);
     
     files.forEach(fileName => {
-      if (!fileName.toLowerCase().endsWith('.mp3')) return;
+      if (!isSupportedAudioFile(fileName)) return;
       checkedCount++;
       const fullPath = path.join(MUSIC_FOLDER, fileName);
 
@@ -111,7 +123,7 @@ function verifyAndCleanIncompleteTracks() {
     const legacyFolder = path.resolve(__dirname, '../../musicas');
     if (fs.existsSync(legacyFolder) && legacyFolder !== MUSIC_FOLDER) {
       try {
-        const legacyFiles = fs.readdirSync(legacyFolder).filter(f => f.toLowerCase().endsWith('.mp3'));
+        const legacyFiles = fs.readdirSync(legacyFolder).filter(f => isSupportedAudioFile(f));
         legacyFiles.forEach(lf => {
           const legacyPath = path.join(legacyFolder, lf);
           const lStats = fs.statSync(legacyPath);
@@ -183,6 +195,112 @@ function sanitizeFilename(name) {
     .replace(/\s+/g, ' ') // normaliza espaços múltiplos
     .trim()
     .slice(0, 150); // limita tamanho para evitar erros de path longo
+}
+
+/**
+ * Escreve metadados físicos e arte de capa diretamente no arquivo de áudio (.mp3, .flac, .m4a)
+ * para que o Windows Explorer e tocadores nativos exibam Título, Artistas participantes, Álbum, Ano, Gênero e Capa.
+ * Utiliza o ffmpeg com stream copy (-c copy) sem reencodar nem degradar a qualidade do áudio.
+ * @param {object} params { filePath, title, artist, album, year, genre, coverUrl }
+ * @returns {Promise<boolean>}
+ */
+async function writeMetadataToFile({ filePath, title, artist, album, year, genre, coverUrl }) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return false;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const dir = path.dirname(filePath);
+  const baseName = path.basename(filePath);
+  const tempFile = path.join(dir, `temp_meta_${Date.now()}_${baseName}`);
+  let tempCover = null;
+
+  try {
+    // Se houver capa online (Deezer/Spotify/Unsplash), baixa temporariamente para embutir na tag APIC/Cover
+    if (coverUrl && typeof coverUrl === 'string' && coverUrl.startsWith('http')) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
+        const resp = await fetch(coverUrl, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (resp.ok) {
+          const buf = Buffer.from(await resp.arrayBuffer());
+          if (buf.length > 500) {
+            tempCover = path.join(dir, `temp_cover_${Date.now()}.jpg`);
+            fs.writeFileSync(tempCover, buf);
+          }
+        }
+      } catch (_) {
+        // Falha no download da capa não bloqueia a gravação das tags de texto
+      }
+    }
+
+    const args = ['-i', filePath];
+    const hasCover = tempCover && fs.existsSync(tempCover);
+
+    if (hasCover && ext === '.mp3') {
+      args.push('-i', tempCover);
+      args.push('-map', '0:a');
+      args.push('-map', '1:0');
+      args.push('-c', 'copy');
+      args.push('-id3v2_version', '3');
+      args.push('-metadata:s:v', 'title=Album cover');
+      args.push('-metadata:s:v', 'comment=Cover (front)');
+      args.push('-write_id3v1', '1');
+    } else {
+      args.push('-c', 'copy');
+      if (ext === '.mp3') {
+        args.push('-id3v2_version', '3');
+        args.push('-write_id3v1', '1');
+      }
+    }
+
+    if (title) args.push('-metadata', `title=${title}`);
+    if (artist) args.push('-metadata', `artist=${artist}`);
+    if (album) args.push('-metadata', `album=${album}`);
+    if (year) args.push('-metadata', `date=${year}`);
+    if (genre) args.push('-metadata', `genre=${genre}`);
+
+    args.push('-y', tempFile);
+
+    const res = spawnSync(ffmpegPath, args, { encoding: 'utf-8', windowsHide: true });
+    if (res.status !== 0 || !fs.existsSync(tempFile)) {
+      // Se não foi possível processar (ex: arquivo de teste zerado), apenas avisa e segue
+      return false;
+    }
+
+    const s = fs.statSync(tempFile);
+    const origSize = fs.statSync(filePath).size;
+    if (s.size < 1000 || s.size < origSize * 0.5) {
+      return false;
+    }
+
+    // Substituição atômica e segura com backup temporário
+    const backupFile = filePath + '.bak';
+    try {
+      if (fs.existsSync(backupFile)) {
+        try { fs.unlinkSync(backupFile); } catch (_) {}
+      }
+      fs.renameSync(filePath, backupFile);
+      fs.renameSync(tempFile, filePath);
+      try { fs.unlinkSync(backupFile); } catch (_) {}
+      return true;
+    } catch (atomicErr) {
+      if (fs.existsSync(backupFile) && !fs.existsSync(filePath)) {
+        try { fs.renameSync(backupFile, filePath); } catch (_) {}
+      }
+      return false;
+    }
+  } catch (err) {
+    return false;
+  } finally {
+    if (tempCover && fs.existsSync(tempCover)) {
+      try { fs.unlinkSync(tempCover); } catch (_) {}
+    }
+    if (fs.existsSync(tempFile)) {
+      try { fs.unlinkSync(tempFile); } catch (_) {}
+    }
+  }
 }
 
 // ==========================================================================
@@ -289,12 +407,16 @@ async function executeTrackDownload(trackInfo, fileName, filePath, downloadId) {
         message: `Extraindo áudio integral em alta fidelidade...`
       });
 
+      const targetFormat = (trackInfo.format || 'mp3').toLowerCase();
+      const validFormat = ['mp3', 'flac', 'm4a', 'wav'].includes(targetFormat) ? targetFormat : 'mp3';
+      const audioQuality = trackInfo.bitrate === '192k' ? '2' : '0';
+
       const ffmpegDir = ffmpegPath ? path.dirname(ffmpegPath) : null;
       const args = [
         targetUrl,
         '-x',
-        '--audio-format', 'mp3',
-        '--audio-quality', '0',
+        '--audio-format', validFormat,
+        '--audio-quality', audioQuality,
         '--no-playlist',
         '-o', filePath
       ];
@@ -366,6 +488,26 @@ async function executeTrackDownload(trackInfo, fileName, filePath, downloadId) {
     throw new Error('O arquivo MP3 não foi gravado no disco.');
   }
 
+  // Gravação automática de metadados físicos ID3v2.3 no arquivo de áudio para o Windows Explorer
+  try {
+    let coverForMeta = trackInfo.cover || trackInfo.albumCover || null;
+    let albumForMeta = trackInfo.album || 'Single / Álbum';
+    let yearForMeta = trackInfo.year || trackInfo.releaseYear || new Date().getFullYear();
+    let genreForMeta = trackInfo.genre || 'Rock / Pop';
+
+    await writeMetadataToFile({
+      filePath,
+      title: title || safeTitle,
+      artist: artist || safeArtist,
+      album: albumForMeta,
+      year: yearForMeta,
+      genre: genreForMeta,
+      coverUrl: coverForMeta
+    });
+  } catch (metaErr) {
+    console.warn(`[DownloadService] Aviso ao gravar tags físicas em "${fileName}":`, metaErr.message);
+  }
+
   const fileStats = fs.statSync(filePath);
   const sizeInMB = (fileStats.size / (1024 * 1024)).toFixed(2);
 
@@ -401,7 +543,10 @@ function downloadTrackToFolder(trackInfo) {
   const { id, title, artist } = trackInfo;
   const safeArtist = sanitizeFilename(artist || 'Artista');
   const safeTitle = sanitizeFilename(title || 'Musica');
-  const fileName = `${safeArtist} - ${safeTitle}.mp3`;
+  const requestedFormat = (trackInfo.format || 'mp3').toLowerCase();
+  const validFormat = ['mp3', 'flac', 'm4a', 'wav'].includes(requestedFormat) ? requestedFormat : 'mp3';
+  const ext = `.${validFormat}`;
+  const fileName = `${safeArtist} - ${safeTitle}${ext}`;
   const filePath = path.join(MUSIC_FOLDER, fileName);
   const downloadId = id || String(Date.now());
 
@@ -796,21 +941,24 @@ function getDownloadedTracks() {
 
   try {
     const files = fs.readdirSync(MUSIC_FOLDER);
-    const mp3Files = files.filter(f => f.toLowerCase().endsWith('.mp3'));
+    const audioFiles = files.filter(f => isSupportedAudioFile(f));
 
-    return mp3Files.map(fileName => {
+    return audioFiles.map(fileName => {
       const fullPath = path.join(MUSIC_FOLDER, fileName);
       const stats = fs.statSync(fullPath);
       
-      const baseName = fileName.replace(/\.mp3$/i, '');
+      const ext = path.extname(fileName);
+      const baseName = fileName.slice(0, -ext.length);
       const parts = baseName.split(' - ');
       const artist = parts.length > 1 ? parts[0] : 'Desconhecido';
       const title = parts.length > 1 ? parts.slice(1).join(' - ') : baseName;
+      const format = ext.replace('.', '').toUpperCase();
 
       return {
         fileName,
         title,
         artist,
+        format,
         fullPath,
         folderPath: MUSIC_FOLDER,
         sizeInMB: (stats.size / (1024 * 1024)).toFixed(2),
@@ -1114,6 +1262,19 @@ function updateTrackTags({ oldFileName, title, artist, album, year, genre, cover
     console.warn('[DownloadService] Erro ao sincronizar playlists após edição de tags:', syncErr.message);
   }
 
+  // Grava fisicamente as novas tags ID3v2.3 e capa no arquivo de áudio no disco
+  writeMetadataToFile({
+    filePath: finalFullPath,
+    title: newTitle,
+    artist: newArtist,
+    album: updatedMetadata.album,
+    year: updatedMetadata.releaseYear,
+    genre: updatedMetadata.genre,
+    coverUrl: coverUrl || updatedMetadata.albumCover
+  }).catch(physicalErr => {
+    console.warn('[DownloadService] Aviso ao gravar tags físicas após edição:', physicalErr.message);
+  });
+
   const stats = fs.statSync(finalFullPath);
   const sizeInMB = (stats.size / (1024 * 1024)).toFixed(2);
 
@@ -1125,6 +1286,87 @@ function updateTrackTags({ oldFileName, title, artist, album, year, genre, cover
     isComplete: stats.size >= MIN_COMPLETE_FILE_SIZE,
     createdAt: stats.birthtime || stats.mtime,
     modifiedAt: stats.mtime
+  };
+}
+
+/**
+ * Sincroniza e grava as tags físicas ID3v2.3 em uma música da pasta
+ * @param {string} fileName 
+ */
+async function syncSingleTrackMetadata(fileName) {
+  ensureMusicFolderExists();
+  const safeName = path.basename(fileName);
+  const fullPath = path.join(MUSIC_FOLDER, safeName);
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(`Arquivo "${safeName}" não encontrado na pasta de músicas.`);
+  }
+
+  const enriched = await getTrackEnrichedInfo(safeName);
+  const success = await writeMetadataToFile({
+    filePath: fullPath,
+    title: enriched.title,
+    artist: enriched.artist,
+    album: enriched.album,
+    year: enriched.releaseYear,
+    genre: enriched.genre,
+    coverUrl: enriched.albumCover
+  });
+
+  return { fileName: safeName, success, enriched };
+}
+
+/**
+ * Sincroniza e grava as tags físicas ID3v2.3 e arte de capa em TODAS as músicas da pasta C:\Users\welli\Music
+ * @param {function} onProgress callback opcional (current, total, fileName)
+ */
+async function syncAllFolderMetadata(onProgress = null) {
+  ensureMusicFolderExists();
+  const files = fs.readdirSync(MUSIC_FOLDER).filter(f => isSupportedAudioFile(f));
+  let updatedCount = 0;
+  let failedCount = 0;
+
+  console.log(`[DownloadService] Iniciando sincronização física de metadados em ${files.length} faixas...`);
+
+  for (let i = 0; i < files.length; i++) {
+    const fileName = files[i];
+    const fullPath = path.join(MUSIC_FOLDER, fileName);
+
+    try {
+      const stats = fs.statSync(fullPath);
+      if (stats.size < MIN_COMPLETE_FILE_SIZE) continue;
+
+      if (typeof onProgress === 'function') {
+        onProgress(i + 1, files.length, fileName);
+      }
+
+      const enriched = await getTrackEnrichedInfo(fileName);
+      const ok = await writeMetadataToFile({
+        filePath: fullPath,
+        title: enriched.title,
+        artist: enriched.artist,
+        album: enriched.album,
+        year: enriched.releaseYear,
+        genre: enriched.genre,
+        coverUrl: enriched.albumCover
+      });
+
+      if (ok) {
+        updatedCount++;
+      } else {
+        failedCount++;
+      }
+    } catch (err) {
+      console.warn(`[DownloadService] Falha ao processar metadados de "${fileName}":`, err.message);
+      failedCount++;
+    }
+  }
+
+  console.log(`[DownloadService] Sincronização concluída: ${updatedCount} atualizadas, ${failedCount} falhas de ${files.length} arquivos.`);
+
+  return {
+    total: files.length,
+    updated: updatedCount,
+    failed: failedCount
   };
 }
 
@@ -1141,6 +1383,7 @@ module.exports = {
   ensureMusicFolderExists,
   verifyAndCleanIncompleteTracks,
   sanitizeFilename,
+  writeMetadataToFile,
   downloadTrackToFolder,
   getDownloadedTracks,
   searchDownloadedTracks,
@@ -1148,6 +1391,8 @@ module.exports = {
   getTrackLyrics,
   enrichAllDownloadedTracks,
   updateTrackTags,
+  syncSingleTrackMetadata,
+  syncAllFolderMetadata,
   deleteDownloadedTrack,
   openMusicFolderInExplorer,
   getTrafficStatus,
@@ -1155,5 +1400,6 @@ module.exports = {
   getOrInitYtDlp,
   downloadEvents
 };
+
 
 

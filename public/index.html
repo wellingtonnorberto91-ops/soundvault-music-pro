@@ -93,6 +93,10 @@
             <i data-lucide="folder-open"></i>
             <span class="desktop-only">Abrir Pasta</span>
           </button>
+          <button class="btn-icon-folder" id="btnOpenShortcutsModal" title="Guia de Atalhos de Teclado (?)">
+            <i data-lucide="keyboard"></i>
+            <span class="desktop-only">Atalhos (?)</span>
+          </button>
         </nav>
       </div>
     </header>
@@ -161,6 +165,10 @@
               <i data-lucide="link"></i>
               <span>Importar Link</span>
             </button>
+            <button class="search-tab-btn" data-mode="charts" title="Charts globais, Billboard Hot 100, Spotify Billions e Lendas da Música">
+              <i data-lucide="trophy"></i>
+              <span>Tendências & Charts</span>
+            </button>
           </div>
 
           <!-- Formulário de Busca do Artista / Geral -->
@@ -178,6 +186,15 @@
               <button type="button" class="btn-clear-input" id="clearInputBtn" title="Limpar busca" style="display: none;">
                 <i data-lucide="x"></i>
               </button>
+
+              <!-- Dropdown de Histórico Recente de Buscas -->
+              <div class="search-history-dropdown" id="searchHistoryDropdown" style="display: none;">
+                <div class="search-history-header">
+                  <span class="history-title"><i data-lucide="clock"></i> Buscas Recentes</span>
+                  <button type="button" class="btn-clear-history" id="btnClearSearchHistory">Limpar Tudo</button>
+                </div>
+                <div class="search-history-list" id="searchHistoryList"></div>
+              </div>
             </div>
             <button type="submit" class="btn-search" id="searchSubmitBtn">
               <span class="btn-text">Buscar</span>
@@ -347,6 +364,32 @@
             </div>
           </div>
 
+          <!-- Barra de Filtros de Tendências & Charts Globais -->
+          <div class="charts-filter-bar" id="chartsFilterBar" style="display: none;">
+            <div class="charts-type-chips" id="chartsTypeChips">
+              <button type="button" class="chart-chip active" data-category="billboard_hot100">
+                <i data-lucide="trophy"></i>
+                <span>Billboard Hot 100 All-Time</span>
+              </button>
+              <button type="button" class="chart-chip" data-category="spotify_billions">
+                <i data-lucide="sparkles"></i>
+                <span>Spotify Billions Club (3B+)</span>
+              </button>
+              <button type="button" class="chart-chip" data-category="legends_rock_pop">
+                <i data-lucide="crown"></i>
+                <span>Lendas Rock & Pop</span>
+              </button>
+              <button type="button" class="chart-chip" data-category="free_legal_music">
+                <i data-lucide="feather"></i>
+                <span>Músicas Livres & Indis (Legal)</span>
+              </button>
+            </div>
+            <div class="charts-info-tag">
+              <i data-lucide="shield-check"></i>
+              <span>Curadoria Oficial & Streaming Legal</span>
+            </div>
+          </div>
+
           <div class="section-header" id="tracksSectionHeader">
             <div>
               <h2 class="section-title" id="resultsTitle">
@@ -409,6 +452,10 @@
             <button class="btn-verify-integrity" id="verifyIntegrityBtn" title="Verificar se todas as faixas estão 100% completas e remover incompletas">
               <i data-lucide="shield-check"></i>
               <span>Verificar Integridade</span>
+            </button>
+            <button class="btn-sync-metadata" id="syncMetadataFolderBtn" title="Gravar fisicamente tags ID3v2.3 (Título, Artista, Álbum, Ano e Capa) em todas as músicas da pasta para exibir no Windows Explorer">
+              <i data-lucide="tag"></i>
+              <span>Gravar Tags na Pasta</span>
             </button>
             <button class="btn-refresh-downloads" id="refreshDownloadsBtn" title="Atualizar lista">
               <i data-lucide="rotate-cw"></i>
@@ -578,6 +625,10 @@
                 <button class="btn-playlist-shuffle" id="btnShufflePlaylist" title="Tocar em ordem aleatória">
                   <i data-lucide="shuffle"></i>
                   <span>Modo Aleatório</span>
+                </button>
+                <button class="btn-playlist-download-all" id="btnDownloadPlaylistAll" title="Baixar todas as faixas desta playlist para o computador">
+                  <i data-lucide="download-cloud"></i>
+                  <span>Baixar Playlist</span>
                 </button>
                 <div class="playlist-dropdown-menu">
                   <button class="btn-playlist-more" id="btnExportPlaylistM3u" title="Exportar como arquivo .m3u">
@@ -918,6 +969,20 @@
               </div>
               <code class="spec-path-text" id="specFullPath">Pasta de Músicas/...</code>
             </div>
+
+            <!-- Hub de Plataformas Legítimas & Lojas Oficiais -->
+            <div class="track-legal-platforms" id="trackLegalPlatforms">
+              <div class="legal-platforms-header">
+                <span class="legal-platforms-title">
+                  <i data-lucide="shield-check"></i>
+                  Disponibilidade & Download Oficial Legítimo:
+                </span>
+                <span class="legal-platforms-subtitle">Streaming oficial, lojas digitais com compra sem DRM e licenças abertas</span>
+              </div>
+              <div class="legal-platforms-grid" id="modalLegalPlatformsGrid">
+                <!-- Renderizado dinamicamente via JS a partir de /api/track/legal-links -->
+              </div>
+            </div>
           </div>
 
           <!-- Conteúdo da Aba: Letra da Música -->
@@ -1097,6 +1162,39 @@
 
             </div>
 
+          </div>
+
+          <!-- Configurações Adicionais: Crossfade e Formato de Download -->
+          <div class="eq-extra-controls">
+            <div class="eq-extra-card">
+              <div class="eq-extra-info">
+                <i data-lucide="shuffle" class="eq-extra-icon"></i>
+                <div>
+                  <span class="eq-extra-title">Crossfade Suave entre Faixas</span>
+                  <p class="eq-extra-subtitle">Transição contínua sem cortes abruptos (Web Audio API)</p>
+                </div>
+              </div>
+              <div class="eq-crossfade-slider-group">
+                <input type="range" id="eqCrossfadeSlider" min="0" max="12" step="1" value="3" class="eq-horizontal-slider">
+                <span class="eq-crossfade-badge" id="eqCrossfadeValueBadge">3s</span>
+              </div>
+            </div>
+
+            <div class="eq-extra-card">
+              <div class="eq-extra-info">
+                <i data-lucide="download-cloud" class="eq-extra-icon"></i>
+                <div>
+                  <span class="eq-extra-title">Formato & Fidelidade de Download</span>
+                  <p class="eq-extra-subtitle">Codec e taxa de bits padrão para arquivos salvos no PC</p>
+                </div>
+              </div>
+              <select class="eq-format-select" id="eqDefaultFormatSelect">
+                <option value="mp3:320k" selected>MP3 320 kbps (Audiófilo Pro)</option>
+                <option value="mp3:192k">MP3 192 kbps (Compacto & Rápido)</option>
+                <option value="flac:lossless">FLAC Lossless (Áudio Puro de Estúdio)</option>
+                <option value="m4a:256k">M4A / AAC 256 kbps (Padrão Apple)</option>
+              </select>
+            </div>
           </div>
 
           <!-- Rodapé do Equalizador -->
@@ -1470,6 +1568,123 @@
             </div>
           </div>
 
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal do Guia Visual de Atalhos de Teclado -->
+    <div class="modal-backdrop" id="keyboardShortcutsModal" style="display: none;">
+      <div class="modal-card shortcuts-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag">
+            <i data-lucide="keyboard"></i>
+            <span>Guia de Atalhos Rápidos de Teclado</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseShortcutsModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body shortcuts-modal-body">
+          <p class="shortcuts-intro">Controle sua música, navegação e som instantaneamente pelo teclado:</p>
+
+          <div class="shortcuts-grid">
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>Espaço</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Play / Pause</strong>
+                <span>Inicia ou pausa a reprodução de áudio</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>→</kbd> / <kbd>←</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Avançar / Voltar 5s</strong>
+                <span>Navega 5 segundos na música</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>Shift</kbd> + <kbd>→</kbd> / <kbd>←</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Próxima / Anterior</strong>
+                <span>Troca para a faixa seguinte ou anterior</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>↑</kbd> / <kbd>↓</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Ajustar Volume</strong>
+                <span>Aumenta ou diminui o volume em 5%</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>M</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Mudo / Ativar Som</strong>
+                <span>Alterna entre mudo e volume normal</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>L</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Letras & Karaokê</strong>
+                <span>Abre modo karaokê sincronizado LRC</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>E</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Equalizador 10 Bandas</strong>
+                <span>Abre o equalizador gráfico analógico</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>Q</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Fila de Reprodução</strong>
+                <span>Abre ou fecha a fila Up Next</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>T</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Temporizador (Sleep)</strong>
+                <span>Configura timer de desligamento</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>/</kbd> ou <kbd>F</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Pesquisar Músicas</strong>
+                <span>Foca o cursor no campo de busca</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>?</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Ajuda de Atalhos</strong>
+                <span>Abre este guia interativo</span>
+              </div>
+            </div>
+
+            <div class="shortcut-item">
+              <div class="shortcut-keys"><kbd>Esc</kbd></div>
+              <div class="shortcut-desc">
+                <strong>Fechar Janelas</strong>
+                <span>Fecha qualquer janela ou modal aberto</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
