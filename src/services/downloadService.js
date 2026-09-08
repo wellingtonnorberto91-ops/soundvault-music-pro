@@ -528,6 +528,18 @@ async function executeTrackDownload(trackInfo, fileName, filePath, downloadId) {
     message: `Faixa completa (${sizeInMB} MB) salva com sucesso em ${MUSIC_FOLDER}!`
   };
 
+  // Disparo assíncrono de nivelamento para rádio / pendrive caso habilitado pelo usuário
+  try {
+    const broadcastService = require('./broadcastService');
+    if (broadcastService && broadcastService.isAutoProcessOnDownloadEnabled()) {
+      broadcastService.processAudioForBroadcast(filePath).then(rep => {
+        console.log(`[DownloadService] Faixa "${fileName}" automaticamente nivelada e enviada para o pendrive: ${rep.outputFile}`);
+      }).catch(err => {
+        console.warn(`[DownloadService] Erro no auto-processamento de rádio para "${fileName}":`, err.message);
+      });
+    }
+  } catch (_) {}
+
   downloadEvents.emit(`progress:${downloadId}`, result);
   return result;
 }

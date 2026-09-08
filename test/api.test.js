@@ -14,6 +14,7 @@ const downloadService = require('../src/services/downloadService');
 const spotifyService = require('../src/services/spotifyService');
 const metricsService = require('../src/services/metricsService');
 const playlistService = require('../src/services/playlistService');
+const broadcastService = require('../src/services/broadcastService');
 
 async function runTests() {
   console.log('====================================================');
@@ -561,6 +562,72 @@ https://example.com/pinkfloyd.mp3`;
 
     const itunes = result.platforms.find(p => p.name === 'Apple Music / iTunes Store');
     assert(itunes.url.includes('apple.com'), 'URL da Apple deve ser válida');
+  });
+
+  // 28. Teste de Presets Profissionais de Engenharia de Áudio Broadcast (-14 LUFS, EBU R128)
+  await test('28. Presets de Engenharia de Áudio Broadcast (ITU-R BS.1770-4 / EBU R128 -14 LUFS)', async () => {
+    assert(typeof broadcastService.getConfig === 'function', 'getConfig deve ser uma função');
+    const { config, presets, defaultExportFolder } = broadcastService.getConfig();
+
+    assert(config, 'Configurações devem existir');
+    assert(Array.isArray(presets), 'Presets de broadcast deve ser um array');
+    assert(presets.length >= 4, 'Deve conter ao menos 4 presets profissionais (FM, Web, EBU R128, AM)');
+
+    // Preset FM Automotivo Padrão
+    const fmPreset = presets.find(p => p.id === 'radio_fm_commercial');
+    assert(fmPreset, 'Preset FM comercial deve existir');
+    assert.strictEqual(fmPreset.targetLufs, -14.0, 'Target LUFS deve ser -14.0');
+    assert.strictEqual(fmPreset.truePeak, -1.0, 'True Peak deve ser -1.0 dBTP');
+    assert.strictEqual(fmPreset.sampleRate, 44100, 'Sample Rate universal deve ser 44100 Hz');
+    assert.strictEqual(fmPreset.bitrate, '320k', 'Bitrate comercial deve ser 320 kbps');
+
+    // Preset Web Rádio AES
+    const webPreset = presets.find(p => p.id === 'web_radio_streaming');
+    assert(webPreset, 'Preset Web Rádio deve existir');
+    assert.strictEqual(webPreset.targetLufs, -16.0, 'Target LUFS para web rádio deve ser -16.0');
+
+    // Preset EBU R128 Clássico
+    const ebuPreset = presets.find(p => p.id === 'ebu_r128_broadcast');
+    assert(ebuPreset, 'Preset EBU R128 deve existir');
+    assert.strictEqual(ebuPreset.targetLufs, -23.0, 'Target LUFS EBU deve ser -23.0');
+    assert.strictEqual(ebuPreset.format, 'wav', 'Formato EBU deve ser WAV lossless');
+
+    assert(defaultExportFolder && typeof defaultExportFolder === 'string', 'Deve ter pasta padrão de exportação');
+  });
+
+  // 29. Teste de Sanitização FAT32, Detecção de Unidades USB e Nomenclatura Padronizada
+  await test('29. Sanitização FAT32, Detecção USB e Nomenclatura Padronizada para Pendrive', async () => {
+    assert(typeof broadcastService.generateOutputFileName === 'function', 'generateOutputFileName deve ser uma função');
+    assert(typeof broadcastService.detectUsbDrives === 'function', 'detectUsbDrives deve ser uma função');
+    assert(typeof broadcastService.resolveDestinationFolder === 'function', 'resolveDestinationFolder deve ser uma função');
+
+    // Validação de Nomenclatura: [AAAA-MM-DD]_[Nome-Original]_processado.mp3
+    const today = new Date().toISOString().slice(0, 10);
+    const sampleInput = 'C:\\Musicas\\Queen - Bohemian Rhapsody (Official Video).mp3';
+    const outName = broadcastService.generateOutputFileName(sampleInput, 'mp3');
+    
+    assert(outName.startsWith(today), 'Nome de saída deve iniciar com a data de processamento YYYY-MM-DD');
+    assert(outName.includes('Queen - Bohemian Rhapsody'), 'Nome de saída deve conter o título da faixa original');
+    assert(outName.endsWith('_processado.mp3'), 'Nome de saída deve terminar com _processado.mp3');
+
+    // Sanitização de caracteres proibidos em FAT32 (/ \ : * ? " < > |)
+    const illegalInput = 'C:\\Audio\\Rock: Queen / Song * "Awesome"?.mp3';
+    const sanitizedName = broadcastService.generateOutputFileName(illegalInput, 'mp3');
+    assert(!/[\\/:*?"<>|]/.test(sanitizedName), 'Nome sanitizado não pode conter caracteres inválidos para sistemas FAT32');
+
+    // Detecção de drives USB
+    const drives = await broadcastService.detectUsbDrives();
+    assert(Array.isArray(drives), 'detectUsbDrives deve retornar um array');
+    if (drives.length > 0) {
+      assert(drives[0].deviceId, 'Drive deve conter deviceId');
+      assert(drives[0].path, 'Drive deve conter path');
+      assert(typeof drives[0].isUsb === 'boolean', 'Drive deve informar flag isUsb');
+    }
+
+    // Resolução de pasta de destino
+    const dest = await broadcastService.resolveDestinationFolder();
+    assert(dest.folderPath && typeof dest.folderPath === 'string', 'Deve resolver pasta de destino válida');
+    assert(fs.existsSync(dest.folderPath), 'Pasta de destino deve existir fisicamente em disco');
   });
 
   console.log('\n====================================================');

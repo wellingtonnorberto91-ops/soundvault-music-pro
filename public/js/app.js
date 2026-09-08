@@ -81,7 +81,14 @@ const AppState = {
     } catch (_) {
       return [];
     }
-  })()
+  })(),
+
+  // Fase 23: Estúdio Broadcast & Rádio Pendrive
+  broadcastConfig: null,
+  broadcastPresets: [],
+  broadcastDrives: [],
+  broadcastLogs: [],
+  isProcessingBroadcastBatch: false
 };
 
 // Elementos do DOM
@@ -399,6 +406,29 @@ const DOM = {
   btnCloseShortcutsModal: document.getElementById('btnCloseShortcutsModal'),
   btnDownloadPlaylistAll: document.getElementById('btnDownloadPlaylistAll'),
 
+  // Fase 23: Estúdio Broadcast & Rádio Pendrive (-14 LUFS)
+  navBroadcastBtn: document.getElementById('navBroadcastBtn'),
+  btnOpenBroadcastModal: document.getElementById('btnOpenBroadcastModal'),
+  broadcastModal: document.getElementById('broadcastModal'),
+  btnCloseBroadcastModal: document.getElementById('btnCloseBroadcastModal'),
+  broadcastDriveSelect: document.getElementById('broadcastDriveSelect'),
+  btnRefreshUsbDrives: document.getElementById('btnRefreshUsbDrives'),
+  btnOpenRadioFolder: document.getElementById('btnOpenRadioFolder'),
+  broadcastPresetsGrid: document.getElementById('broadcastPresetsGrid'),
+  btnProcessBatchRadio: document.getElementById('btnProcessBatchRadio'),
+  btnProcessBatchText: document.getElementById('btnProcessBatchText'),
+  broadcastProgressWrapper: document.getElementById('broadcastProgressWrapper'),
+  broadcastProgressFill: document.getElementById('broadcastProgressFill'),
+  broadcastProgressPercent: document.getElementById('broadcastProgressPercent'),
+  broadcastProgressStatusText: document.getElementById('broadcastProgressStatusText'),
+  toggleAutoProcessDownload: document.getElementById('toggleAutoProcessDownload'),
+  toggleFolderWatcher: document.getElementById('toggleFolderWatcher'),
+  broadcastLogsContainer: document.getElementById('broadcastLogsContainer'),
+  btnClearBroadcastLogs: document.getElementById('btnClearBroadcastLogs'),
+  usbConnectionStatus: document.getElementById('usbConnectionStatus'),
+  usbStatusText: document.getElementById('usbStatusText'),
+  broadcastDrivePathDisplay: document.getElementById('broadcastDrivePathDisplay'),
+
   // Toasts
   toastContainer: document.getElementById('toastContainer')
 };
@@ -449,6 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupPWAandMobile();
   initEqualizerUI();
   initPhase18UI();
+  initBroadcastUI();
   setupGlobalKeyboardShortcuts();
   loadGenres();
   loadDownloadedTracksList();
@@ -2430,6 +2461,10 @@ function renderDownloadedTracks(files) {
           <i data-lucide="plus-circle"></i>
           <span>Playlist</span>
         </button>
+        <button class="btn-action-broadcast" title="Nivelar Áudio ITU-R BS.1770-4 (-14 LUFS) e Exportar para Pendrive">
+          <i data-lucide="radio"></i>
+          <span>Rádio</span>
+        </button>
         <button class="btn-action-delete" title="Excluir arquivo da pasta">
           <i data-lucide="trash-2"></i>
         </button>
@@ -2497,6 +2532,15 @@ function renderDownloadedTracks(files) {
           duration: 0,
           source: 'Local'
         });
+      });
+    }
+
+    // Botão Nivelar para Rádio / Pendrive
+    const broadcastBtn = row.querySelector('.btn-action-broadcast');
+    if (broadcastBtn) {
+      broadcastBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        processTrackForBroadcast(file.fileName);
       });
     }
 
@@ -5066,6 +5110,410 @@ function initPhase18UI() {
         showToast('Aviso', 'Digite um valor válido em minutos.', 'warning');
       }
     });
+  }
+}
+
+// ==========================================================================
+// FASE 23: ESTÚDIO BROADCAST & RÁDIO PENDRIVE (-14 LUFS, ITU-R BS.1770-4)
+// ==========================================================================
+
+function initBroadcastUI() {
+  if (DOM.navBroadcastBtn) {
+    DOM.navBroadcastBtn.addEventListener('click', openBroadcastModal);
+  }
+  if (DOM.btnOpenBroadcastModal) {
+    DOM.btnOpenBroadcastModal.addEventListener('click', openBroadcastModal);
+  }
+  if (DOM.btnCloseBroadcastModal) {
+    DOM.btnCloseBroadcastModal.addEventListener('click', closeBroadcastModal);
+  }
+  if (DOM.broadcastModal) {
+    DOM.broadcastModal.addEventListener('click', (e) => {
+      if (e.target === DOM.broadcastModal) closeBroadcastModal();
+    });
+  }
+
+  // Atualizar Pendrives
+  if (DOM.btnRefreshUsbDrives) {
+    DOM.btnRefreshUsbDrives.addEventListener('click', () => {
+      loadBroadcastDrives(true);
+    });
+  }
+
+  // Abrir Pasta no Explorer
+  if (DOM.btnOpenRadioFolder) {
+    DOM.btnOpenRadioFolder.addEventListener('click', openRadioFolderInExplorer);
+  }
+
+  // Alteração de Unidade Selecionada
+  if (DOM.broadcastDriveSelect) {
+    DOM.broadcastDriveSelect.addEventListener('change', (e) => {
+      const drive = e.target.value;
+      saveBroadcastConfigChange({ selectedDrive: drive });
+    });
+  }
+
+  // Lote de Exportação para Rádio
+  if (DOM.btnProcessBatchRadio) {
+    DOM.btnProcessBatchRadio.addEventListener('click', processBatchForBroadcast);
+  }
+
+  // Toggles de Automação
+  if (DOM.toggleAutoProcessDownload) {
+    DOM.toggleAutoProcessDownload.addEventListener('change', (e) => {
+      saveBroadcastConfigChange({ autoProcessOnDownload: e.target.checked });
+      showToast('Automação de Rádio', e.target.checked ? 'Músicas baixadas serão automaticamente niveladas a -14 LUFS e salvas no pendrive.' : 'Auto-processamento para pendrive desativado.', 'info');
+    });
+  }
+
+  if (DOM.toggleFolderWatcher) {
+    DOM.toggleFolderWatcher.addEventListener('change', async (e) => {
+      await toggleBroadcastWatcher(e.target.checked);
+    });
+  }
+
+  // Limpar Logs
+  if (DOM.btnClearBroadcastLogs) {
+    DOM.btnClearBroadcastLogs.addEventListener('click', clearBroadcastLogs);
+  }
+}
+
+async function openBroadcastModal() {
+  if (!DOM.broadcastModal) return;
+  DOM.broadcastModal.style.display = 'flex';
+  refreshIcons(DOM.broadcastModal);
+  await loadBroadcastConfig();
+  await loadBroadcastDrives();
+  await loadBroadcastLogs();
+}
+
+function closeBroadcastModal() {
+  if (DOM.broadcastModal) {
+    DOM.broadcastModal.style.display = 'none';
+  }
+}
+
+async function loadBroadcastConfig() {
+  try {
+    const res = await fetch('/api/broadcast/config');
+    const json = await res.json();
+    if (json.success && json.data) {
+      AppState.broadcastConfig = json.data.config;
+      AppState.broadcastPresets = json.data.presets;
+
+      // Atualiza toggles
+      if (DOM.toggleAutoProcessDownload) {
+        DOM.toggleAutoProcessDownload.checked = !!AppState.broadcastConfig.autoProcessOnDownload;
+      }
+      if (DOM.toggleFolderWatcher) {
+        DOM.toggleFolderWatcher.checked = !!AppState.broadcastConfig.watcherEnabled;
+      }
+      if (DOM.broadcastDrivePathDisplay) {
+        DOM.broadcastDrivePathDisplay.textContent = `Destino padrão: ${json.data.defaultExportFolder}`;
+      }
+
+      renderBroadcastPresets();
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar configurações de broadcast:', err);
+  }
+}
+
+async function loadBroadcastDrives(notify = false) {
+  if (!DOM.broadcastDriveSelect) return;
+  DOM.broadcastDriveSelect.innerHTML = '<option value="">Detectando unidades conectadas...</option>';
+  if (DOM.usbStatusText) DOM.usbStatusText.textContent = 'Buscando pendrives USB...';
+  if (DOM.usbConnectionStatus) {
+    const dot = DOM.usbConnectionStatus.querySelector('.status-indicator-dot');
+    if (dot) dot.className = 'status-indicator-dot warning';
+  }
+
+  try {
+    const res = await fetch('/api/broadcast/drives');
+    const json = await res.json();
+    if (json.success && Array.isArray(json.drives)) {
+      AppState.broadcastDrives = json.drives;
+      renderBroadcastDrivesSelect(json.drives);
+      if (notify) {
+        const usbCount = json.drives.filter(d => d.isUsb).length;
+        if (usbCount > 0) {
+          showToast('Pendrive Detectado', `${usbCount} unidade(s) USB pronta(s) para gravação.`, 'success');
+        } else {
+          showToast('Nenhum Pendrive Encontrado', 'Usando pasta local de exportação (Export_Radio_Pendrive). Conecte seu pendrive e clique em Atualizar.', 'info');
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao listar unidades USB:', err);
+    DOM.broadcastDriveSelect.innerHTML = '<option value="">Pasta Padrão do Computador (Export_Radio_Pendrive)</option>';
+  }
+}
+
+function renderBroadcastDrivesSelect(drives) {
+  if (!DOM.broadcastDriveSelect) return;
+  DOM.broadcastDriveSelect.innerHTML = '';
+
+  const activeDrive = AppState.broadcastConfig?.selectedDrive || '';
+  const usbDrives = drives.filter(d => d.isUsb);
+
+  if (usbDrives.length > 0) {
+    if (DOM.usbStatusText) DOM.usbStatusText.textContent = `${usbDrives.length} Pendrive(s) Conectado(s)`;
+    if (DOM.usbConnectionStatus) {
+      const dot = DOM.usbConnectionStatus.querySelector('.status-indicator-dot');
+      if (dot) dot.className = 'status-indicator-dot active';
+    }
+  } else {
+    if (DOM.usbStatusText) DOM.usbStatusText.textContent = 'Pasta Local Ativa (Sem pendrive)';
+    if (DOM.usbConnectionStatus) {
+      const dot = DOM.usbConnectionStatus.querySelector('.status-indicator-dot');
+      if (dot) dot.className = 'status-indicator-dot warning';
+    }
+  }
+
+  // Opção auto USB
+  const autoOpt = document.createElement('option');
+  autoOpt.value = '';
+  autoOpt.textContent = '⭐ Auto-Detectar Primeiro Pendrive USB Conectado (Recomendado)';
+  if (!activeDrive) autoOpt.selected = true;
+  DOM.broadcastDriveSelect.appendChild(autoOpt);
+
+  drives.forEach(drive => {
+    const opt = document.createElement('option');
+    opt.value = drive.deviceId;
+    opt.textContent = `${drive.isUsb ? '💾 [PENDRIVE]' : '📁 [DISCO]'} ${drive.deviceId} (${drive.label}) - ${drive.freeFormatted} de ${drive.sizeFormatted}`;
+    if (activeDrive && activeDrive.startsWith(drive.deviceId)) {
+      opt.selected = true;
+    }
+    DOM.broadcastDriveSelect.appendChild(opt);
+  });
+}
+
+function renderBroadcastPresets() {
+  if (!DOM.broadcastPresetsGrid) return;
+  DOM.broadcastPresetsGrid.innerHTML = '';
+
+  const activePresetId = AppState.broadcastConfig?.presetId || 'radio_fm_commercial';
+
+  AppState.broadcastPresets.forEach(preset => {
+    const card = document.createElement('div');
+    const isActive = preset.id === activePresetId;
+    card.className = `broadcast-preset-card ${isActive ? 'active' : ''}`;
+    card.innerHTML = `
+      <div class="preset-card-header">
+        <h5 class="preset-card-name">${preset.name}</h5>
+        <span class="preset-card-badge">${preset.targetLufs} LUFS</span>
+      </div>
+      <div class="preset-card-specs">
+        <span class="preset-spec-pill">TP: ${preset.truePeak} dBTP</span>
+        <span class="preset-spec-pill">LRA: ${preset.loudnessRange} LU</span>
+        <span class="preset-spec-pill">${preset.sampleRate / 1000} kHz</span>
+        <span class="preset-spec-pill">${preset.format.toUpperCase()} ${preset.bitrate}</span>
+      </div>
+      <p class="preset-card-desc">${preset.description}</p>
+    `;
+
+    card.addEventListener('click', async () => {
+      document.querySelectorAll('.broadcast-preset-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      await saveBroadcastConfigChange({
+        presetId: preset.id,
+        targetLufs: preset.targetLufs,
+        truePeak: preset.truePeak,
+        loudnessRange: preset.loudnessRange,
+        format: preset.format,
+        bitrate: preset.bitrate,
+        sampleRate: preset.sampleRate,
+        channels: preset.channels
+      });
+      showToast('Preset Aplicado', `Preset alterado para "${preset.name}".`, 'info');
+    });
+
+    DOM.broadcastPresetsGrid.appendChild(card);
+  });
+}
+
+async function saveBroadcastConfigChange(partial) {
+  try {
+    const res = await fetch('/api/broadcast/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(partial)
+    });
+    const json = await res.json();
+    if (json.success && json.data) {
+      AppState.broadcastConfig = json.data;
+    }
+  } catch (err) {
+    console.error('Erro ao atualizar broadcast config:', err);
+  }
+}
+
+async function openRadioFolderInExplorer() {
+  try {
+    const res = await fetch('/api/broadcast/open-folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const json = await res.json();
+    if (json.success) {
+      showToast('Pasta Aberta', `Pasta de exportação aberta no Windows Explorer: ${json.folderPath}`, 'success');
+    }
+  } catch (err) {
+    showToast('Erro', 'Não foi possível abrir a pasta no Explorer.', 'error');
+  }
+}
+
+async function toggleBroadcastWatcher(enabled) {
+  try {
+    const res = await fetch('/api/broadcast/watcher/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    const json = await res.json();
+    if (json.success) {
+      showToast('Observador de Pastas', enabled ? 'Monitoramento ativo em segundo plano.' : 'Monitoramento desativado.', 'info');
+    }
+  } catch (err) {
+    showToast('Erro', 'Falha ao alterar observador de pasta.', 'error');
+  }
+}
+
+async function loadBroadcastLogs() {
+  if (!DOM.broadcastLogsContainer) return;
+  try {
+    const res = await fetch('/api/broadcast/logs?limit=30');
+    const json = await res.json();
+    if (json.success && Array.isArray(json.logs)) {
+      AppState.broadcastLogs = json.logs;
+      renderBroadcastLogs(json.logs);
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar logs de broadcast:', err);
+  }
+}
+
+function renderBroadcastLogs(logs) {
+  if (!DOM.broadcastLogsContainer) return;
+  if (!logs || logs.length === 0) {
+    DOM.broadcastLogsContainer.innerHTML = `
+      <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.85rem;">
+        Nenhum áudio nivelado ainda. Exporte faixas ou ative o auto-processamento para visualizar os relatórios de engenharia de áudio.
+      </div>
+    `;
+    return;
+  }
+
+  DOM.broadcastLogsContainer.innerHTML = '';
+  logs.forEach(log => {
+    const item = document.createElement('div');
+    item.className = 'broadcast-log-item';
+    const timeStr = log.timestamp ? new Date(log.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    item.innerHTML = `
+      <div class="log-item-left">
+        <span class="log-item-name">${log.originalFile || 'Áudio'}</span>
+        <span class="log-item-output">➜ ${log.outputFile || ''}</span>
+      </div>
+      <div class="log-item-metrics">
+        <span class="log-metric-pill lufs" title="Integrated Loudness Final">${log.metrics?.outputLufs ? log.metrics.outputLufs.toFixed(1) : '-14.0'} LUFS</span>
+        <span class="log-metric-pill gain" title="Ganho Linear Aplicado">${log.metrics?.gainApplied || '+0.0 dB'}</span>
+        <span class="log-metric-pill" title="Formato e Bitrate">${log.metrics?.format || 'MP3'} ${log.metrics?.bitrate || '320k'}</span>
+        <span class="log-metric-pill" style="color: var(--text-muted);">${timeStr}</span>
+      </div>
+    `;
+    DOM.broadcastLogsContainer.appendChild(item);
+  });
+}
+
+async function clearBroadcastLogs() {
+  try {
+    const res = await fetch('/api/broadcast/clear-logs', { method: 'POST' });
+    const json = await res.json();
+    if (json.success) {
+      AppState.broadcastLogs = [];
+      renderBroadcastLogs([]);
+      showToast('Logs Limpos', 'Histórico de relatórios de processamento limpo com sucesso.', 'info');
+    }
+  } catch (err) {
+    showToast('Erro', 'Falha ao limpar logs.', 'error');
+  }
+}
+
+async function processTrackForBroadcast(fileName) {
+  if (!fileName) return;
+  showToast('Engenharia de Áudio', `Nivelando "${fileName}" a -14 LUFS e enviando para o pendrive...`, 'info');
+
+  try {
+    const res = await fetch('/api/broadcast/process-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName })
+    });
+    const json = await res.json();
+    if (json.success && json.data) {
+      const rep = json.data;
+      showToast('Pronto para Rádio! 📻', `"${rep.outputFile}" nivelado com sucesso (${rep.metrics?.outputLufs} LUFS, ganho ${rep.metrics?.gainApplied}) e gravado no ${rep.destinationLabel}.`, 'success');
+      loadBroadcastLogs();
+    } else {
+      showToast('Erro no Nivelamento', json.error || 'Falha ao processar áudio para rádio.', 'error');
+    }
+  } catch (err) {
+    console.error('Erro ao nivelar faixa para rádio:', err);
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+async function processBatchForBroadcast() {
+  if (AppState.isProcessingBroadcastBatch) return;
+
+  const tracks = AppState.downloadedTracks;
+  if (!tracks || tracks.length === 0) {
+    showToast('Sem Músicas', 'Você ainda não possui músicas salvas na pasta para exportar.', 'warning');
+    return;
+  }
+
+  if (!confirm(`Deseja nivelar e exportar todas as ${tracks.length} músicas baixadas para o pendrive no padrão Broadcast (-14 LUFS)?`)) {
+    return;
+  }
+
+  AppState.isProcessingBroadcastBatch = true;
+  if (DOM.btnProcessBatchRadio) DOM.btnProcessBatchRadio.disabled = true;
+  if (DOM.btnProcessBatchText) DOM.btnProcessBatchText.textContent = 'Processando em Lote...';
+  if (DOM.broadcastProgressWrapper) DOM.broadcastProgressWrapper.style.display = 'block';
+  if (DOM.broadcastProgressFill) DOM.broadcastProgressFill.style.width = '0%';
+  if (DOM.broadcastProgressPercent) DOM.broadcastProgressPercent.textContent = '0%';
+  if (DOM.broadcastProgressStatusText) DOM.broadcastProgressStatusText.textContent = `Iniciando lote de ${tracks.length} faixas...`;
+
+  try {
+    const res = await fetch('/api/broadcast/process-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ processAll: true })
+    });
+    const json = await res.json();
+    if (json.success) {
+      if (DOM.broadcastProgressFill) DOM.broadcastProgressFill.style.width = '100%';
+      if (DOM.broadcastProgressPercent) DOM.broadcastProgressPercent.textContent = '100%';
+      if (DOM.broadcastProgressStatusText) DOM.broadcastProgressStatusText.textContent = `Concluído: ${json.successCount} de ${json.total} músicas processadas!`;
+
+      showToast('Exportação Concluída! 📻', `${json.successCount} faixas foram niveladas e salvas no pendrive prontas para rádio e som automotivo.`, 'success');
+      loadBroadcastLogs();
+    } else {
+      showToast('Erro na Exportação', json.error || 'Falha no processamento em lote.', 'error');
+    }
+  } catch (err) {
+    console.error('Erro no lote de broadcast:', err);
+    showToast('Erro', err.message, 'error');
+  } finally {
+    AppState.isProcessingBroadcastBatch = false;
+    if (DOM.btnProcessBatchRadio) DOM.btnProcessBatchRadio.disabled = false;
+    if (DOM.btnProcessBatchText) DOM.btnProcessBatchText.textContent = 'Exportar Todas as Músicas Baixadas';
+    setTimeout(() => {
+      if (!AppState.isProcessingBroadcastBatch && DOM.broadcastProgressWrapper) {
+        DOM.broadcastProgressWrapper.style.display = 'none';
+      }
+    }, 6000);
   }
 }
 

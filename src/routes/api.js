@@ -13,6 +13,7 @@ const downloadService = require('../services/downloadService');
 const spotifyService = require('../services/spotifyService');
 const metricsService = require('../services/metricsService');
 const playlistService = require('../services/playlistService');
+const broadcastService = require('../services/broadcastService');
 
 /**
  * GET /api/spotify/resolve
@@ -882,6 +883,178 @@ router.get('/track/legal-links', (req, res) => {
     res.json(result);
   } catch (error) {
     console.error('Erro na rota /api/track/legal-links:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * ============================================================================
+ * ROTAS DE ENGENHARIA DE ÁUDIO PARA BROADCAST & EXPORTAÇÃO PARA PENDRIVE RÁDIO
+ * ============================================================================
+ */
+
+/**
+ * GET /api/broadcast/config
+ * Retorna configurações ativas, presets e pasta padrão de exportação
+ */
+router.get('/broadcast/config', (req, res) => {
+  try {
+    const data = broadcastService.getConfig();
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error('Erro na rota /api/broadcast/config:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/config
+ * Atualiza parâmetros de nivelamento, formato e destino
+ */
+router.post('/broadcast/config', (req, res) => {
+  try {
+    const updated = broadcastService.updateConfig(req.body || {});
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error('Erro ao atualizar /api/broadcast/config:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/broadcast/drives
+ * Detecta pendrives USB e unidades removíveis conectadas no Windows
+ */
+router.get('/broadcast/drives', async (req, res) => {
+  try {
+    const drives = await broadcastService.detectUsbDrives();
+    res.json({ success: true, drives });
+  } catch (error) {
+    console.error('Erro na rota /api/broadcast/drives:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/process-file
+ * Nivelamento profissional ITU-R BS.1770-4 (-14 LUFS) e cópia para pendrive
+ */
+router.post('/broadcast/process-file', async (req, res) => {
+  try {
+    const { filePath, fileName, options } = req.body;
+    let targetPath = filePath;
+
+    if (!targetPath && fileName) {
+      targetPath = path.join(downloadService.MUSIC_FOLDER, path.basename(fileName));
+    }
+
+    if (!targetPath || !fs.existsSync(targetPath)) {
+      return res.status(400).json({ success: false, error: 'Arquivo de áudio não encontrado para processamento.' });
+    }
+
+    const report = await broadcastService.processAudioForBroadcast(targetPath, options || {});
+    res.json({ success: true, data: report });
+  } catch (error) {
+    console.error('Erro ao processar arquivo para rádio:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/process-batch
+ * Nivelamento e exportação em lote para o pendrive
+ */
+router.post('/broadcast/process-batch', async (req, res) => {
+  try {
+    const { files, processAll, options } = req.body;
+    let fileList = files || [];
+
+    if (processAll) {
+      const allDownloaded = downloadService.getDownloadedTracks();
+      fileList = allDownloaded.map(t => t.fullPath || path.join(downloadService.MUSIC_FOLDER, t.fileName));
+    }
+
+    if (!Array.isArray(fileList) || fileList.length === 0) {
+      return res.status(400).json({ success: false, error: 'Nenhum arquivo válido selecionado para processamento em lote.' });
+    }
+
+    // Processamento assíncrono
+    const results = await broadcastService.processBatch(fileList, options || {});
+    const successCount = results.filter(r => r.success).length;
+
+    res.json({
+      success: true,
+      total: fileList.length,
+      successCount,
+      failedCount: fileList.length - successCount,
+      results
+    });
+  } catch (error) {
+    console.error('Erro no processamento em lote para rádio:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/watcher/toggle
+ * Ativa ou desativa o observador automático de pastas
+ */
+router.post('/broadcast/watcher/toggle', (req, res) => {
+  try {
+    const { enabled, folderPath } = req.body;
+    let status = false;
+
+    if (enabled) {
+      status = broadcastService.startFolderWatcher(folderPath);
+    } else {
+      status = broadcastService.stopFolderWatcher();
+    }
+
+    res.json({ success: true, watcherEnabled: enabled ? status : false });
+  } catch (error) {
+    console.error('Erro na rota /api/broadcast/watcher/toggle:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/broadcast/logs
+ * Retorna histórico de telemetria e relatórios de processamento
+ */
+router.get('/broadcast/logs', (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit, 10) || 50;
+    const logs = broadcastService.getLogs(limit);
+    res.json({ success: true, logs });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/clear-logs
+ * Limpa o histórico de relatórios
+ */
+router.post('/broadcast/clear-logs', (req, res) => {
+  try {
+    broadcastService.clearLogs();
+    res.json({ success: true, message: 'Logs limpos com sucesso.' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/broadcast/open-folder
+ * Abre a pasta do pendrive ou destino no Windows Explorer
+ */
+router.post('/broadcast/open-folder', async (req, res) => {
+  try {
+    const { folderPath } = req.body;
+    const openedPath = await broadcastService.openRadioFolderInExplorer(folderPath);
+    res.json({ success: true, folderPath: openedPath });
+  } catch (error) {
+    console.error('Erro ao abrir pasta no Explorer:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

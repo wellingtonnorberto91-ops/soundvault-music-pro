@@ -408,5 +408,48 @@ Comando de Execução: `node test/api.test.js`
 ---
 *Memorial registrado, implantado no Firebase e sincronizado no Git em 05/09/2026.*
 
+---
 
+## 📅 Fase 23: Estúdio de Engenharia de Áudio & Broadcast para Pendrive e Rádio Automotivo (08/09/2026)
 
+### 🎯 Arquitetura & Implementação Realizada:
+1. **Normas Técnicas de Broadcast e Nivelamento de Áudio:**
+   - **Norma Internacional:** Implementação integral das normas **ITU-R BS.1770-4** e **EBU R128**.
+   - **Integrated Loudness Alvo:** `-14.0 LUFS` (padrão ótimo para rádios FM/DAB+ e streaming broadcast, garantindo volume comercial consistente entre faixas de diferentes épocas e masterizações sem oscilações bruscas no aparelho de som automotivo).
+   - **Teto de Pico Real (True Peak Limiter):** `-1.0 dBTP` estrito, eliminando saturação inter-sample (clipping digital) na conversão digital-analógica (DAC) dos processadores de som automotivo.
+   - **Faixa Dinâmica Alvo (LRA):** `7 a 11 LU`, preservando a musicalidade, os transientes de bateria e a respiração instrumental sem esmagamento dinâmico.
+   - **Amostragem Universal:** `44.1 kHz (44.100 Hz, 16-bit)` estéreo, assegurando 100% de compatibilidade sem erros de "Format Error" ou "Unsupported Sample Rate" em chipsets controladores automotivos (ex: chips JL/Actions/Sunplus presentes em rádios Pioneer, Sony, Positron, multimídias Android e caixas JBL).
+   - **Codec & Formato:** MP3 CBR `320 kbps` (ou `192 kbps` mono) com gravação física de metadados **ID3v2.3** e ID3v1 para leitura imediata de Título, Artista e Álbum nos displays LCD/LED e centrais multimídia.
+
+2. **Detecção Inteligente de Unidades Removíveis (Pendrives USB):**
+   - Implementação de rotina nativa via PowerShell `Get-CimInstance Win32_LogicalDisk` filtrando unidades do tipo `DriveType = 2 (Removable)`.
+   - Obtenção automática de rótulo (VolumeName), identificador de letra (`E:\`, `F:\`, etc.), capacidade total e espaço livre formatado em GB.
+   - Seleção inteligente de pasta de destino com fallback seguro para pasta local de exportação (`C:\Users\welli\Music\Export_Radio_Pendrive\`).
+
+3. **Nomenclatura e Sanitização para Sistemas FAT32:**
+   - Nomenclatura padronizada: `[AAAA-MM-DD]_[Nome-Original]_processado.mp3`.
+   - Sanitização automática de caracteres proibidos em partições FAT32 (`/ \ : * ? " < > |`).
+
+4. **Automação & Processamento Contínuo:**
+   - **Processamento em Lote (`processBatch`):** Nivelamento e exportação paralela controlada de todas as faixas baixadas com barra de progresso em tempo real e percentual.
+   - **Auto-exportação pós Download:** Hook integrado em `downloadService.js` para nivelar e salvar automaticamente novos downloads no pendrive.
+   - **Observador de Pastas (File Watcher):** Monitoramento assíncrono via `fs.watch` com debounce inteligente de 2.5s para processar qualquer áudio inserido na pasta de músicas.
+   - **Abertura Direta no Windows Explorer:** Acesso com 1 clique à pasta do pendrive (`explorer.exe`).
+
+5. **Interface Visual Responsiva (UI/UX Pro Max):**
+   - Botão de acesso rápido no Header: `"📻 Rádio & Pendrive"` com badge neon `ITU-R`.
+   - Botão de exportação na barra de downloads: `"📻 Rádio & Pendrive"`.
+   - Botão individual em cada linha de música baixada: `"📻 Rádio"`.
+   - Modal completo `#broadcastModal` em glassmorphism escuro com:
+     - Card de unidade USB (status de conexão, seletor de discos, atualização e abrir pasta).
+     - Grade de 4 presets profissionais (Rádio FM -14 LUFS, Rádio Web AES -16 LUFS, EBU R128 -23 LUFS, Rádio AM Mono 192k).
+     - Card de execução em lote com barra de progresso animada.
+     - Toggles de automação inteligente.
+     - Painel de telemetria em tempo real com relatórios de ganho aplicado (dB), LUFS de entrada e saída.
+
+6. **Homologação Automatizada Expandida (30/30 Passaram):**
+   - **Teste 28:** Validação completa dos presets e regras ITU-R BS.1770-4 / EBU R128 (-14 LUFS, -1.0 dBTP, 44.1 kHz, 320k).
+   - **Teste 29:** Validação da sanitização FAT32, detecção de pendrives USB e nomenclatura padronizada `[AAAA-MM-DD]_[Nome-Original]_processado.mp3`.
+
+---
+*Memorial registrado e atualizado continuamente em 08/09/2026.*

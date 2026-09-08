@@ -85,6 +85,11 @@
             <i data-lucide="bar-chart-3"></i>
             <span>Perfil & Métricas</span>
           </button>
+          <button class="nav-btn" id="navBroadcastBtn" title="Estúdio Broadcast & Exportação para Rádio / Pendrive (-14 LUFS)">
+            <i data-lucide="radio"></i>
+            <span>Rádio & Pendrive</span>
+            <span class="broadcast-nav-tag">ITU-R</span>
+          </button>
           <button class="btn-install-header" id="btnInstallHeader" style="display: none;" title="Instalar aplicativo no computador ou celular">
             <i data-lucide="download-cloud"></i>
             <span class="desktop-only">Instalar App</span>
@@ -517,6 +522,10 @@
               <span class="summary-badge" id="downloadsStorageSummary"><i data-lucide="hard-drive"></i> 0.0 MB</span>
             </div>
             <div class="summary-right">
+              <button class="btn-broadcast-all" id="btnOpenBroadcastModal" title="Nivelar para Rádio e Exportar para Pendrive (-14 LUFS)">
+                <i data-lucide="radio"></i>
+                <span>Rádio & Pendrive</span>
+              </button>
               <button class="btn-enrich-all" id="btnEnrichAllDownloads" title="Buscar informações completas e capas para todas as faixas">
                 <i data-lucide="sparkles"></i>
                 <span>Enriquecer Informações</span>
@@ -1685,6 +1694,148 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal do Estúdio de Engenharia de Áudio Broadcast & Exportação para Pendrive -->
+    <div class="modal-backdrop" id="broadcastModal" style="display: none;">
+      <div class="modal-card broadcast-modal-card">
+        <div class="modal-header">
+          <div class="modal-header-tag broadcast-tag">
+            <i data-lucide="radio"></i>
+            <span>Estúdio Broadcast & Rádio Pendrive (ITU-R BS.1770-4 / EBU R128)</span>
+          </div>
+          <button class="btn-modal-close" id="btnCloseBroadcastModal" title="Fechar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body broadcast-modal-body">
+          <p class="broadcast-intro-desc">
+            Nivele suas músicas no padrão profissional de broadcast de emissoras de rádio (<strong>-14 LUFS</strong>), com proteção de pico real (<strong>-1.0 dBTP</strong>) para eliminar distorção inter-sample em som automotivo e caixas de som, codificadas em <strong>MP3 320 kbps CBR (44.1 kHz)</strong> com tags ID3v2.3 universais.
+          </p>
+
+          <!-- Seção de Seleção e Detecção de Pendrive USB -->
+          <div class="broadcast-panel-card">
+            <div class="broadcast-panel-header">
+              <div class="panel-header-title">
+                <i data-lucide="usb"></i>
+                <span>Unidade de Destino (Pendrive USB / Pasta)</span>
+              </div>
+              <div class="panel-header-status" id="usbConnectionStatus">
+                <span class="status-indicator-dot"></span>
+                <span id="usbStatusText">Verificando unidades...</span>
+              </div>
+            </div>
+
+            <div class="broadcast-drive-selector-row">
+              <div class="custom-select-wrapper flex-grow">
+                <i data-lucide="hard-drive" class="select-icon"></i>
+                <select id="broadcastDriveSelect" class="broadcast-select" title="Selecione o pendrive ou pasta">
+                  <option value="">Carregando unidades...</option>
+                </select>
+              </div>
+              <button type="button" class="btn-secondary-action" id="btnRefreshUsbDrives" title="Detectar pendrives novamente">
+                <i data-lucide="refresh-cw"></i>
+                <span>Atualizar</span>
+              </button>
+              <button type="button" class="btn-secondary-action" id="btnOpenRadioFolder" title="Abrir pasta no Windows Explorer">
+                <i data-lucide="folder-open"></i>
+                <span>Abrir Pasta</span>
+              </button>
+            </div>
+
+            <div class="broadcast-drive-info-sub" id="broadcastDriveInfoSub">
+              <i data-lucide="info"></i>
+              <span id="broadcastDrivePathDisplay">Destino: C:\Users\welli\Music\Export_Radio_Pendrive</span>
+            </div>
+          </div>
+
+          <!-- Seção de Presets de Áudio Profissional -->
+          <div class="broadcast-panel-card">
+            <div class="broadcast-panel-header">
+              <div class="panel-header-title">
+                <i data-lucide="sliders"></i>
+                <span>Preset de Nivelamento & Norma de Transmissão</span>
+              </div>
+            </div>
+
+            <div class="broadcast-presets-grid" id="broadcastPresetsGrid">
+              <!-- Renderizado dinamicamente via JS -->
+            </div>
+          </div>
+
+          <!-- Ações de Processamento em Lote -->
+          <div class="broadcast-panel-card broadcast-batch-card">
+            <div class="broadcast-batch-header">
+              <div>
+                <h4 class="batch-title"><i data-lucide="zap"></i> Exportação em Lote para Rádio</h4>
+                <p class="batch-subtitle">Nivela todas as músicas baixadas em lote com nomes padronizados para pendrive <code>[AAAA-MM-DD]_[Nome-Original]_processado.mp3</code>.</p>
+              </div>
+              <button type="button" class="btn-broadcast-execute" id="btnProcessBatchRadio">
+                <i data-lucide="radio"></i>
+                <span id="btnProcessBatchText">Exportar Todas as Músicas Baixadas</span>
+              </button>
+            </div>
+
+            <!-- Barra de Progresso do Lote -->
+            <div class="broadcast-progress-wrapper" id="broadcastProgressWrapper" style="display: none;">
+              <div class="broadcast-progress-info">
+                <span class="progress-status-text" id="broadcastProgressStatusText">Preparando músicas...</span>
+                <span class="progress-percent" id="broadcastProgressPercent">0%</span>
+              </div>
+              <div class="broadcast-progress-track">
+                <div class="broadcast-progress-fill" id="broadcastProgressFill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Automação em Segundo Plano -->
+          <div class="broadcast-panel-card broadcast-automation-card">
+            <div class="broadcast-panel-header">
+              <div class="panel-header-title">
+                <i data-lucide="cpu"></i>
+                <span>Automação Inteligente</span>
+              </div>
+            </div>
+
+            <div class="broadcast-toggles-grid">
+              <label class="broadcast-toggle-item" for="toggleAutoProcessDownload">
+                <input type="checkbox" id="toggleAutoProcessDownload">
+                <span class="toggle-slider"></span>
+                <div class="toggle-label-group">
+                  <strong>Auto-exportar Novos Downloads</strong>
+                  <span>Toda música baixada no SoundVault é automaticamente nivelada a -14 LUFS e copiada para o pendrive.</span>
+                </div>
+              </label>
+
+              <label class="broadcast-toggle-item" for="toggleFolderWatcher">
+                <input type="checkbox" id="toggleFolderWatcher">
+                <span class="toggle-slider"></span>
+                <div class="toggle-label-group">
+                  <strong>Observador de Pasta (Watcher)</strong>
+                  <span>Monitora a pasta de Músicas e processa automaticamente qualquer arquivo de áudio adicionado externamente.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Telemetria e Relatórios Recentes -->
+          <div class="broadcast-panel-card">
+            <div class="broadcast-panel-header">
+              <div class="panel-header-title">
+                <i data-lucide="activity"></i>
+                <span>Telemetria & Histórico de Processamento</span>
+              </div>
+              <button type="button" class="btn-clear-history" id="btnClearBroadcastLogs">Limpar Histórico</button>
+            </div>
+
+            <div class="broadcast-logs-container" id="broadcastLogsContainer">
+              <!-- Logs renderizados via JS -->
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
