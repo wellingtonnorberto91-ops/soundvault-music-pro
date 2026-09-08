@@ -428,6 +428,9 @@ const DOM = {
   usbConnectionStatus: document.getElementById('usbConnectionStatus'),
   usbStatusText: document.getElementById('usbStatusText'),
   broadcastDrivePathDisplay: document.getElementById('broadcastDrivePathDisplay'),
+  btnRecordAllToUsb: document.getElementById('btnRecordAllToUsb'),
+  btnRecordPlaylistToUsb: document.getElementById('btnRecordPlaylistToUsb'),
+  modalRecordToUsbBtn: document.getElementById('modalRecordToUsbBtn'),
 
   // Toasts
   toastContainer: document.getElementById('toastContainer')
@@ -1491,6 +1494,16 @@ function renderTracks(tracks) {
             <i data-lucide="shield-check"></i>
             <span>Oficial</span>
           </button>
+
+          <button 
+            type="button" 
+            class="btn-card-tool btn-tool-usb" 
+            id="btnRecordUsb-${track.id}" 
+            title="Gravar diretamente no Pen Drive (Áudio nivelado a -14 LUFS)"
+          >
+            <i data-lucide="usb"></i>
+            <span>Pen Drive</span>
+          </button>
         </div>
       </div>
     `;
@@ -1537,6 +1550,16 @@ function renderTracks(tracks) {
         e.stopPropagation();
         e.preventDefault();
         openTrackInfoModal(track, 'details');
+      });
+    }
+
+    // Evento de Gravar no Pen Drive Direto
+    const recordUsbBtn = card.querySelector(`#btnRecordUsb-${track.id}`);
+    if (recordUsbBtn) {
+      recordUsbBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        recordTrackToUsbDirect(track);
       });
     }
 
@@ -2461,9 +2484,9 @@ function renderDownloadedTracks(files) {
           <i data-lucide="plus-circle"></i>
           <span>Playlist</span>
         </button>
-        <button class="btn-action-broadcast" title="Nivelar Áudio ITU-R BS.1770-4 (-14 LUFS) e Exportar para Pendrive">
-          <i data-lucide="radio"></i>
-          <span>Rádio</span>
+        <button class="btn-action-broadcast" title="Gravar diretamente no Pen Drive (Nivelado a -14 LUFS)">
+          <i data-lucide="usb"></i>
+          <span>Gravar Pen Drive</span>
         </button>
         <button class="btn-action-delete" title="Excluir arquivo da pasta">
           <i data-lucide="trash-2"></i>
@@ -5158,6 +5181,21 @@ function initBroadcastUI() {
     DOM.btnProcessBatchRadio.addEventListener('click', processBatchForBroadcast);
   }
 
+  // Botão Gravar Tudo no Pen Drive (Sumário de Downloads)
+  if (DOM.btnRecordAllToUsb) {
+    DOM.btnRecordAllToUsb.addEventListener('click', processBatchForBroadcast);
+  }
+
+  // Botão Gravar Playlist no Pen Drive
+  if (DOM.btnRecordPlaylistToUsb) {
+    DOM.btnRecordPlaylistToUsb.addEventListener('click', recordCurrentPlaylistToUsb);
+  }
+
+  // Botão Gravar no Pen Drive no Modal de Detalhes
+  if (DOM.modalRecordToUsbBtn) {
+    DOM.modalRecordToUsbBtn.addEventListener('click', recordCurrentModalTrackToUsb);
+  }
+
   // Toggles de Automação
   if (DOM.toggleAutoProcessDownload) {
     DOM.toggleAutoProcessDownload.addEventListener('change', (e) => {
@@ -5514,6 +5552,86 @@ async function processBatchForBroadcast() {
         DOM.broadcastProgressWrapper.style.display = 'none';
       }
     }, 6000);
+  }
+}
+
+/**
+ * Grava uma faixa diretamente no Pen Drive a partir de qualquer card de busca ou charts
+ */
+async function recordTrackToUsbDirect(track) {
+  if (!track) return;
+  showToast('Gravação no Pen Drive', `Preparando "${track.title}" para gravação no pendrive com áudio nivelado (-14 LUFS)...`, 'info');
+
+  try {
+    const res = await fetch('/api/broadcast/process-track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ track })
+    });
+    const json = await res.json();
+    if (json.success && json.data) {
+      const rep = json.data;
+      showToast('Gravado no Pen Drive! 💾', `"${rep.outputFile}" nivelado com sucesso (${rep.metrics?.outputLufs} LUFS, ganho ${rep.metrics?.gainApplied}) e gravado em ${rep.destinationLabel}.`, 'success');
+      loadBroadcastLogs();
+      loadDownloadedTracksList();
+    } else {
+      showToast('Erro na Gravação', json.error || 'Falha ao gravar faixa no pendrive.', 'error');
+    }
+  } catch (err) {
+    console.error('Erro ao gravar faixa no pendrive:', err);
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+/**
+ * Grava todas as músicas da playlist ativa no Pen Drive
+ */
+async function recordCurrentPlaylistToUsb() {
+  const pl = AppState.activePlaylist;
+  if (!pl || !pl.tracks || pl.tracks.length === 0) {
+    showToast('Playlist Vazia', 'Esta playlist não possui músicas para gravar.', 'warning');
+    return;
+  }
+
+  if (!confirm(`Deseja nivelar e gravar todas as ${pl.tracks.length} faixas da playlist "${pl.name}" no Pen Drive?`)) {
+    return;
+  }
+
+  showToast('Gravação de Playlist', `Gravando ${pl.tracks.length} faixas da playlist no Pen Drive...`, 'info');
+
+  try {
+    const res = await fetch('/api/broadcast/process-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId: pl.id })
+    });
+    const json = await res.json();
+    if (json.success) {
+      showToast('Playlist Gravada! 💾', `${json.successCount} faixas da playlist foram gravadas no pendrive com volume comercial equilibrado (-14 LUFS).`, 'success');
+      loadBroadcastLogs();
+    } else {
+      showToast('Erro na Gravação', json.error || 'Falha ao gravar playlist no pendrive.', 'error');
+    }
+  } catch (err) {
+    console.error('Erro ao gravar playlist no pendrive:', err);
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+/**
+ * Grava a faixa atualmente aberta no modal de detalhes no Pen Drive
+ */
+async function recordCurrentModalTrackToUsb() {
+  const track = AppState.currentModalTrack;
+  if (!track) {
+    showToast('Aviso', 'Nenhuma música selecionada.', 'warning');
+    return;
+  }
+
+  if (track.fileName) {
+    await processTrackForBroadcast(track.fileName);
+  } else {
+    await recordTrackToUsbDirect(track);
   }
 }
 

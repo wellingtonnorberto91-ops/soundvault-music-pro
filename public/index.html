@@ -522,7 +522,11 @@
               <span class="summary-badge" id="downloadsStorageSummary"><i data-lucide="hard-drive"></i> 0.0 MB</span>
             </div>
             <div class="summary-right">
-              <button class="btn-broadcast-all" id="btnOpenBroadcastModal" title="Nivelar para Rádio e Exportar para Pendrive (-14 LUFS)">
+              <button class="btn-usb-all" id="btnRecordAllToUsb" title="Gravar todas as músicas salvas diretamente no Pen Drive com nivelamento">
+                <i data-lucide="usb"></i>
+                <span>Gravar Tudo no Pen Drive</span>
+              </button>
+              <button class="btn-broadcast-all" id="btnOpenBroadcastModal" title="Nivelar para Rádio e Configurações de Pendrive (-14 LUFS)">
                 <i data-lucide="radio"></i>
                 <span>Rádio & Pendrive</span>
               </button>
@@ -638,6 +642,10 @@
                 <button class="btn-playlist-download-all" id="btnDownloadPlaylistAll" title="Baixar todas as faixas desta playlist para o computador">
                   <i data-lucide="download-cloud"></i>
                   <span>Baixar Playlist</span>
+                </button>
+                <button class="btn-playlist-usb" id="btnRecordPlaylistToUsb" title="Gravar todas as músicas desta playlist no Pen Drive com nivelamento de áudio">
+                  <i data-lucide="usb"></i>
+                  <span>Gravar no Pen Drive</span>
                 </button>
                 <div class="playlist-dropdown-menu">
                   <button class="btn-playlist-more" id="btnExportPlaylistM3u" title="Exportar como arquivo .m3u">
@@ -917,6 +925,10 @@
                 <button class="btn-modal-copy-path" id="modalCopyPathBtn" title="Copiar caminho completo do arquivo">
                   <i data-lucide="copy"></i>
                   <span>Copiar Caminho</span>
+                </button>
+                <button class="btn-modal-usb" id="modalRecordToUsbBtn" title="Gravar esta faixa no Pen Drive com nivelamento profissional (-14 LUFS)">
+                  <i data-lucide="usb"></i>
+                  <span>Gravar no Pen Drive</span>
                 </button>
               </div>
             </div>

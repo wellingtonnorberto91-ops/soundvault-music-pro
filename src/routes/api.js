@@ -961,21 +961,80 @@ router.post('/broadcast/process-file', async (req, res) => {
 });
 
 /**
+ * POST /api/broadcast/process-track
+ * Nivelamento e gravação de faixa no Pen Drive (baixa primeiro se ainda não estiver salva)
+ */
+router.post('/broadcast/process-track', async (req, res) => {
+  try {
+    const { track, options } = req.body;
+    if (!track) {
+      return res.status(400).json({ success: false, error: 'Faixa não informada para gravação no pendrive.' });
+    }
+
+    const safeTitle = (track.title || 'Musica').replace(/[/\\?%*:|"<>]/g, '_').trim();
+    const safeArtist = (track.artist || 'Artista').replace(/[/\\?%*:|"<>]/g, '_').trim();
+    const expectedName = `${safeArtist} - ${safeTitle}.mp3`;
+    let targetPath = path.join(downloadService.MUSIC_FOLDER, expectedName);
+
+    if (!fs.existsSync(targetPath)) {
+      const allDownloaded = downloadService.getDownloadedTracks();
+      const match = allDownloaded.find(d => 
+        (d.title && d.title.toLowerCase() === (track.title || '').toLowerCase() && d.artist && d.artist.toLowerCase() === (track.artist || '').toLowerCase())
+      );
+      if (match && match.fullPath && fs.existsSync(match.fullPath)) {
+        targetPath = match.fullPath;
+      } else {
+        // Realiza download da faixa primeiro
+        const dlResult = await downloadService.downloadTrack(track);
+        if (dlResult && dlResult.filePath && fs.existsSync(dlResult.filePath)) {
+          targetPath = dlResult.filePath;
+        } else {
+          return res.status(500).json({ success: false, error: 'Não foi possível baixar a faixa para gravação no pendrive.' });
+        }
+      }
+    }
+
+    const report = await broadcastService.processAudioForBroadcast(targetPath, options || {});
+    res.json({ success: true, data: report });
+  } catch (error) {
+    console.error('Erro na rota /api/broadcast/process-track:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
  * POST /api/broadcast/process-batch
- * Nivelamento e exportação em lote para o pendrive
+ * Nivelamento e exportação em lote para o pendrive (suporta processAll, playlistId ou lista de arquivos)
  */
 router.post('/broadcast/process-batch', async (req, res) => {
   try {
-    const { files, processAll, options } = req.body;
+    const { files, processAll, playlistId, options } = req.body;
     let fileList = files || [];
 
     if (processAll) {
       const allDownloaded = downloadService.getDownloadedTracks();
       fileList = allDownloaded.map(t => t.fullPath || path.join(downloadService.MUSIC_FOLDER, t.fileName));
+    } else if (playlistId) {
+      const pl = playlistService.getPlaylistById(playlistId);
+      if (pl && Array.isArray(pl.tracks)) {
+        const allDownloaded = downloadService.getDownloadedTracks();
+        fileList = [];
+        for (const t of pl.tracks) {
+          const match = allDownloaded.find(d => 
+            d.fileName === t.fileName || 
+            (d.title && d.title.toLowerCase() === (t.title || '').toLowerCase() && d.artist && d.artist.toLowerCase() === (t.artist || '').toLowerCase())
+          );
+          if (match && match.fullPath && fs.existsSync(match.fullPath)) {
+            fileList.push(match.fullPath);
+          } else if (t.fileName && fs.existsSync(path.join(downloadService.MUSIC_FOLDER, t.fileName))) {
+            fileList.push(path.join(downloadService.MUSIC_FOLDER, t.fileName));
+          }
+        }
+      }
     }
 
     if (!Array.isArray(fileList) || fileList.length === 0) {
-      return res.status(400).json({ success: false, error: 'Nenhum arquivo válido selecionado para processamento em lote.' });
+      return res.status(400).json({ success: false, error: 'Nenhum arquivo válido encontrado para gravação no pendrive.' });
     }
 
     // Processamento assíncrono

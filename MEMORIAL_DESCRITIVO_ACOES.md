@@ -453,3 +453,30 @@ Comando de Execução: `node test/api.test.js`
 
 ---
 *Memorial registrado e atualizado continuamente em 08/09/2026.*
+
+---
+
+## 📅 Fase 24: Integração Universal de Gravação Direta no Pen Drive (08/09/2026)
+
+### 🎯 Arquitetura & Implementação Realizada:
+1. **Opções Diretas de Gravação no Pen Drive por Toda a Aplicação:**
+   - **Toolbar de Cards de Músicas (Busca e Charts):**
+     - Adicionado botão interativo `💾 Pen Drive` em cada card de música (`.btn-tool-usb`).
+     - Lógica inteligente (`recordTrackToUsbDirect`): se o usuário clicar em uma faixa da busca que ainda não foi baixada, o sistema realiza o download em alta fidelidade e imediatamente aplica a normalização ITU-R BS.1770-4 (-14 LUFS) transferindo-a diretamente para o pendrive com nome FAT32 formatado.
+   - **Lista de Músicas Salvas ("Músicas Baixadas"):**
+     - Botão em cada linha de música renomeado e estilizado com ícone USB: `"💾 Gravar Pen Drive"`.
+     - Barra de sumário de downloads atualizada com botão de destaque esmeralda: `"💾 Gravar Tudo no Pen Drive"` (`#btnRecordAllToUsb`).
+   - **Playlists Personalizadas:**
+     - Banner da playlist ativa equipado com botão dedicado: `"💾 Gravar no Pen Drive"` (`#btnRecordPlaylistToUsb`), permitindo transferir uma coleção ou mix completo para o pendrive do carro em lote com um único clique.
+   - **Modal de Detalhes da Música (`trackInfoModal`):**
+     - Barra de ações rápidas complementada com botão `"💾 Gravar no Pen Drive"`, gravando o arquivo nivelado com metadados completos ID3v2.3.
+
+2. **Backend & Endpoints Complementares (`src/routes/api.js`):**
+   - Rota `POST /api/broadcast/process-track`: recebe um objeto de faixa arbitrário, localiza ou baixa a música e realiza a normalização e gravação no pendrive.
+   - Aprimoramento da rota `POST /api/broadcast/process-batch`: agora aceita `{ playlistId: '...' }`, mapeando automaticamente os arquivos da playlist selecionada para processamento em lote.
+
+3. **Suíte de Testes Automatizados Expandida (31/31 Passaram):**
+   - **Teste 30:** Validação do suporte a lotes de playlists e formatação de nomenclatura de faixas para pendrive.
+
+---
+*Memorial registrado e atualizado continuamente em 08/09/2026.*

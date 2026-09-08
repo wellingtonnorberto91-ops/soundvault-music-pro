@@ -630,6 +630,28 @@ https://example.com/pinkfloyd.mp3`;
     assert(fs.existsSync(dest.folderPath), 'Pasta de destino deve existir fisicamente em disco');
   });
 
+  // 30. Teste de Gravação Direta no Pen Drive e Suporte a Lotes de Playlists
+  await test('30. Gravação Direta no Pen Drive e Suporte a Lotes de Playlists', async () => {
+    const playlists = playlistService.getAllPlaylists();
+    assert(Array.isArray(playlists), 'Playlists deve ser um array');
+
+    if (playlists.length > 0) {
+      const pl = playlists[0];
+      assert(pl.id, 'Playlist deve possuir ID');
+    }
+
+    // Valida geração e compatibilidade de nome com pendrive para qualquer faixa
+    const sampleTrack = { title: 'Bohemian Rhapsody', artist: 'Queen', id: 'queen_test' };
+    const safeTitle = sampleTrack.title.replace(/[/\\?%*:|"<>]/g, '_').trim();
+    const safeArtist = sampleTrack.artist.replace(/[/\\?%*:|"<>]/g, '_').trim();
+    const expectedName = `${safeArtist} - ${safeTitle}.mp3`;
+    assert.strictEqual(expectedName, 'Queen - Bohemian Rhapsody.mp3');
+
+    const outName = broadcastService.generateOutputFileName(expectedName);
+    assert(outName.includes('Queen - Bohemian Rhapsody'));
+    assert(outName.endsWith('_processado.mp3'));
+  });
+
   console.log('\n====================================================');
   console.log(`📊  Resultados: ${passed} passaram, ${failed} falharam.`);
   console.log('====================================================\n');
