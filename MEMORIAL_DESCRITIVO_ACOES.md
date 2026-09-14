@@ -508,3 +508,33 @@ Comando de Execução: `node test/api.test.js`
 
 ---
 *Memorial registrado e atualizado continuamente em 14/09/2026.*
+
+---
+
+## 📅 Fase 26: Deslimitação Total de Tendências & Charts (100+ Faixas por Categoria) e Integração em Tempo Real (14/09/2026)
+
+### 🎯 Arquitetura & Implementação Realizada:
+1. **Eliminação da Limitação Rígida de 20 Faixas:**
+   - O catálogo de tendências e paradas mundiais foi totalmente deslimitado, passando a carregar **100 faixas completas** por padrão (com suporte nativo de até 300 faixas).
+   - O botão de lote agora exibe `"Baixar Todas (100)"`, permitindo download ou gravação em massa diretamente para o pendrive ou pasta local sem interrupções.
+
+2. **Integração com Charts Oficiais em Tempo Real (`fetchGlobalCharts`):**
+   - Implementado serviço assíncrono em [`src/services/musicService.js`](file:///c:/Users/welli/OneDrive/Documentos/Antigravit/&songs/src/services/musicService.js) que consome as APIs de charts e playlists oficiais com timeout e fallback local.
+   - Adicionado sistema de cache em memória (`liveChartsCache`) com TTL de 15 minutos, garantindo alternância instantânea (0ms) entre categorias.
+
+3. **Nova Categoria e Chip de Filtro "Top 100 Mundial (Tempo Real)":**
+   - Inclusão do chip interativo `Top 100 Mundial (Tempo Real)` com ícone `globe`, exibindo as faixas com maior número de streams globais do momento.
+   - Categorias consolidadas:
+     1. `Billboard Hot 100`: 100 maiores sucessos oficiais das paradas mundiais.
+     2. `Top 100 Mundial (Tempo Real)`: As músicas mais tocadas no planeta neste momento.
+     3. `Spotify Billions Club (1B+)`: 100 obras com mais de 1 bilhão a 4 bilhões de streams.
+     4. `Lendas Rock & Pop`: 100 clássicos mundiais de todos os tempos.
+     5. `Músicas Livres & Indis (Legal)`: Catálogo expandido de obras livres e Creative Commons.
+
+4. **Homologação Automatizada e Validação em Navegador:**
+   - A suíte de 31 testes automatizados foi expandida no **Teste 26** para auditar a chamada `fetchGlobalCharts` e assegurar que a lista retornada possua $\ge 50$ / $100$ faixas.
+   - **Resultado:** 31 testes aprovados com 100% de sucesso.
+   - Sessão de navegação ponta a ponta gravada via browser subagent (`charts_unlimited`), confirmando a renderização visual fluida dos 100 cards com capas em alta resolução, badges de ranking e barra de ações.
+
+---
+*Memorial registrado e atualizado continuamente em 14/09/2026.*

@@ -544,6 +544,12 @@ https://example.com/pinkfloyd.mp3`;
     assert(freeMusic.success, 'Deve retornar sucesso para free_legal_music');
     assert(freeMusic.tracks.length >= 3, 'Deve conter faixas de música livre e independente');
     assert(freeMusic.tracks[0].license, 'Faixa livre deve informar a licença legal aberta');
+
+    // Deslimitação de faixas via fetchGlobalCharts (100 faixas em tempo real)
+    assert(typeof musicService.fetchGlobalCharts === 'function', 'fetchGlobalCharts deve ser uma função');
+    const liveCharts = await musicService.fetchGlobalCharts('billboard_hot100', 100);
+    assert(liveCharts.success, 'Deve retornar sucesso em fetchGlobalCharts');
+    assert(liveCharts.tracks.length >= 50, `Deve retornar acervo deslimitado (obtido: ${liveCharts.tracks.length} faixas)`);
   });
 
   // 27. Teste de Geração de Plataformas Legítimas e Lojas Digitais

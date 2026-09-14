@@ -2263,14 +2263,295 @@ const GLOBAL_CHARTS_DATA = {
         badge: '🍃 CC BY 3.0',
         license: 'Incompetech Creative Commons',
         streams: '+1.0 Bilhão de Usos'
+      },
+      {
+        rank: 16,
+        title: 'Unity',
+        artist: 'TheFatRat',
+        album: 'Unity - Single',
+        albumCover: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=150&q=80',
+        duration: 250,
+        durationFormatted: '4:10',
+        releaseYear: '2014',
+        genre: 'Electronic / Glitch Hop',
+        badge: '🍃 Creative Commons',
+        license: 'Royalty-Free / TheFatRat Free Music',
+        streams: '+350M Plays'
+      },
+      {
+        rank: 17,
+        title: 'Invincible',
+        artist: 'DEAF KEV',
+        album: 'NCS: Uplifting',
+        albumCover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=150&q=80',
+        duration: 273,
+        durationFormatted: '4:33',
+        releaseYear: '2015',
+        genre: 'Glitch Hop',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+260M Plays'
+      },
+      {
+        rank: 18,
+        title: 'Sky High',
+        artist: 'Elektronomia',
+        album: 'NCS: Infinity',
+        albumCover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&q=80',
+        duration: 237,
+        durationFormatted: '3:57',
+        releaseYear: '2016',
+        genre: 'House / Progressive',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+220M Plays'
+      },
+      {
+        rank: 19,
+        title: 'Heroes Tonight',
+        artist: 'Janji ft. Johnning',
+        album: 'NCS: The Best of 2015',
+        albumCover: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=150&q=80',
+        duration: 208,
+        durationFormatted: '3:28',
+        releaseYear: '2015',
+        genre: 'Electropop / House',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+290M Plays'
+      },
+      {
+        rank: 20,
+        title: 'On & On',
+        artist: 'Cartoon ft. Daniel Levi',
+        album: 'NCS: The Best of 2015',
+        albumCover: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=150&q=80',
+        duration: 208,
+        durationFormatted: '3:28',
+        releaseYear: '2015',
+        genre: 'Drum & Bass',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+480M Plays'
+      },
+      {
+        rank: 21,
+        title: 'Blank',
+        artist: 'Disfigure',
+        album: 'NCS: Uplifting',
+        albumCover: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=150&q=80',
+        duration: 209,
+        durationFormatted: '3:29',
+        releaseYear: '2013',
+        genre: 'Melodic Dubstep',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+180M Plays'
+      },
+      {
+        rank: 22,
+        title: 'Firefly',
+        artist: 'Jim Yosef',
+        album: 'NCS: Uplifting',
+        albumCover: 'https://images.unsplash.com/photo-1445985543470-41fba5c3144a?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1445985543470-41fba5c3144a?w=150&q=80',
+        duration: 256,
+        durationFormatted: '4:16',
+        releaseYear: '2015',
+        genre: 'House / Electro',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+160M Plays'
+      },
+      {
+        rank: 23,
+        title: 'Nekozilla',
+        artist: 'Different Heaven',
+        album: 'NCS: Infinity',
+        albumCover: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=150&q=80',
+        duration: 166,
+        durationFormatted: '2:46',
+        releaseYear: '2015',
+        genre: 'Electro House',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+130M Plays'
+      },
+      {
+        rank: 24,
+        title: 'Symbolism',
+        artist: 'Electro-Light',
+        album: 'NCS: Uplifting',
+        albumCover: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=150&q=80',
+        duration: 291,
+        durationFormatted: '4:51',
+        releaseYear: '2014',
+        genre: 'Progressive House',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+200M Plays'
+      },
+      {
+        rank: 25,
+        title: 'Mortals',
+        artist: 'Warriyo ft. Laura Brehm',
+        album: 'NCS: The Best of 2016',
+        albumCover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=150&q=80',
+        duration: 228,
+        durationFormatted: '3:48',
+        releaseYear: '2016',
+        genre: 'Trap / Electronic',
+        badge: '🍃 Creative Commons',
+        license: 'NoCopyrightSounds (NCS)',
+        streams: '+170M Plays'
+      },
+      {
+        rank: 26,
+        title: 'Sneaky Snitch',
+        artist: 'Kevin MacLeod',
+        album: 'Incompetech Library',
+        albumCover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150&q=80',
+        duration: 135,
+        durationFormatted: '2:15',
+        releaseYear: '2014',
+        genre: 'Comedy / Acoustic',
+        badge: '🍃 CC BY 3.0',
+        license: 'Incompetech Creative Commons',
+        streams: '+800M de Usos'
+      },
+      {
+        rank: 27,
+        title: 'The Entertainer',
+        artist: 'Scott Joplin',
+        album: 'Ragtime Piano Masterpieces',
+        albumCover: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=150&q=80',
+        duration: 234,
+        durationFormatted: '3:54',
+        releaseYear: '1902',
+        genre: 'Ragtime / Piano',
+        badge: '🏛 Domínio Público',
+        license: 'Public Domain Mark',
+        streams: '+250M Plays'
+      },
+      {
+        rank: 28,
+        title: 'Candyland',
+        artist: 'Tobu',
+        album: 'Tobu Essentials',
+        albumCover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&q=80',
+        albumCoverThumb: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=150&q=80',
+        duration: 198,
+        durationFormatted: '3:18',
+        releaseYear: '2015',
+        genre: 'Progressive House',
+        badge: '🍃 Creative Commons',
+        license: 'NCS / Royalty-Free',
+        streams: '+310M Plays'
+      }
+    ]
+  },
+  top_global: {
+    id: 'top_global',
+    title: 'Top 100 Mundial (Tempo Real)',
+    subtitle: 'As músicas mais tocadas e em alta no planeta neste exato momento',
+    icon: 'globe',
+    tracks: [
+      {
+        rank: 1,
+        title: 'The Emptiness Machine',
+        artist: 'Linkin Park',
+        album: 'From Zero',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/1277a06f236ebca15fbfe9df6b5c3ea5/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/1277a06f236ebca15fbfe9df6b5c3ea5/250x250-000000-80-0-0.jpg',
+        duration: 190,
+        durationFormatted: '3:10',
+        releaseYear: '2024',
+        genre: 'Alternative Rock',
+        badge: '🔥 #1 Global',
+        streams: '+250M Plays'
+      },
+      {
+        rank: 2,
+        title: 'Die With A Smile',
+        artist: 'Lady Gaga & Bruno Mars',
+        album: 'Die With A Smile',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/ed1b90d235cc0e1e97d8123da671fa3e/250x250-000000-80-0-0.jpg',
+        duration: 251,
+        durationFormatted: '4:11',
+        releaseYear: '2024',
+        genre: 'Pop / Soul',
+        badge: '🥈 #2 Global',
+        streams: '+600M Plays'
+      },
+      {
+        rank: 3,
+        title: 'Birds of a Feather',
+        artist: 'Billie Eilish',
+        album: 'HIT ME HARD AND SOFT',
+        albumCover: 'https://cdn-images.dzcdn.net/images/cover/1915f013d2f97a55ca4237ec9b1c73ec/1000x1000-000000-80-0-0.jpg',
+        albumCoverThumb: 'https://cdn-images.dzcdn.net/images/cover/1915f013d2f97a55ca4237ec9b1c73ec/250x250-000000-80-0-0.jpg',
+        duration: 196,
+        durationFormatted: '3:16',
+        releaseYear: '2024',
+        genre: 'Indie Pop',
+        badge: '🥉 #3 Global',
+        streams: '+800M Plays'
       }
     ]
   }
 };
 
+// Cache em memória para charts em tempo real (TTL de 15 minutos)
+const liveChartsCache = new Map();
+const CHARTS_CACHE_TTL_MS = 15 * 60 * 1000;
+
 /**
- * Retorna as coleções de tendências globais
- * @param {string} category 'billboard_hot100' | 'spotify_billions' | 'legends_rock_pop' | 'free_legal_music' | 'all'
+ * Mapeia faixa da API Deezer para o formato oficial do SoundVault
+ */
+function mapDeezerChartTrack(t, index, categoryId, categoryTitle) {
+  const position = t.position || (index + 1);
+  const rankBadge = position === 1 ? '🏆 #1' : position === 2 ? '🥈 #2' : position === 3 ? '🥉 #3' : `#${position}`;
+  const artistName = t.artist?.name || 'Artista';
+  const trackTitle = t.title || 'Música';
+  const cover = t.album?.cover_xl || t.album?.cover_big || t.album?.cover_medium || (t.md5_image ? `https://e-cdns-images.dzcdn.net/images/cover/${t.md5_image}/1000x1000-000000-80-0-0.jpg` : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80');
+  const coverThumb = t.album?.cover_medium || t.album?.cover_small || (t.md5_image ? `https://e-cdns-images.dzcdn.net/images/cover/${t.md5_image}/250x250-000000-80-0-0.jpg` : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=250&q=80');
+
+  return {
+    id: `chart_${categoryId}_${t.id || (index + 1)}`,
+    deezerId: t.id,
+    title: trackTitle,
+    artist: artistName,
+    album: t.album?.title || trackTitle,
+    albumCover: cover,
+    albumCoverThumb: coverThumb,
+    duration: t.duration || 180,
+    durationFormatted: formatDuration(t.duration || 180),
+    rank: position,
+    chartRank: position,
+    rankingPosition: position,
+    badge: `${rankBadge} ${categoryTitle.includes('Billboard') ? 'Hot 100' : 'Chart'}`,
+    chartMilestone: t.rank ? `Popularidade: ${Number(t.rank).toLocaleString('pt-BR')}` : (position <= 10 ? 'Top 10 Global' : 'Top 100'),
+    source: 'Deezer Charts',
+    sources: ['Deezer Charts', 'Deezer', 'Spotify'],
+    previewUrl: t.preview || `/api/stream/yt/search?q=${encodeURIComponent(`${artistName} - ${trackTitle}`)}`
+  };
+}
+
+/**
+ * Retorna as coleções de tendências globais (Modo Síncrono / Catálogo Estendido)
+ * @param {string} category 'billboard_hot100' | 'spotify_billions' | 'legends_rock_pop' | 'free_legal_music' | 'top_100_global' | 'all'
  */
 function getGlobalCharts(category = 'billboard_hot100') {
   let catKey = (category || 'billboard').toLowerCase();
@@ -2278,6 +2559,7 @@ function getGlobalCharts(category = 'billboard_hot100') {
   if (catKey === 'spotify_billions') catKey = 'billions';
   if (catKey === 'legends_rock_pop') catKey = 'legends';
   if (catKey === 'free_legal_music') catKey = 'indie';
+  if (catKey === 'top_100_global' || catKey === 'top_global') catKey = 'top_global';
 
   if (catKey === 'all') {
     return {
@@ -2300,17 +2582,101 @@ function getGlobalCharts(category = 'billboard_hot100') {
     subtitle: selected.subtitle,
     description: selected.subtitle,
     icon: selected.icon,
+    totalTracks: selected.tracks.length,
     tracks: selected.tracks.map((t, index) => ({
       ...t,
       id: `chart_${selected.id}_${index + 1}`,
-      chartRank: t.rank,
-      rankingPosition: t.rank,
+      chartRank: t.rank || (index + 1),
+      rankingPosition: t.rank || (index + 1),
       chartMilestone: t.streams || t.badge,
       source: 'Global Chart',
       sources: ['Global Chart', 'Deezer', 'Spotify'],
       previewUrl: `/api/stream/yt/search?q=${encodeURIComponent(`${t.artist} - ${t.title}`)}`
     }))
   };
+}
+
+/**
+ * Busca faixas de paradas e tendências globais com suporte em tempo real a 100+ faixas sem limitação
+ * @param {string} category 
+ * @param {number} limit 
+ */
+async function fetchGlobalCharts(category = 'billboard_hot100', limit = 100) {
+  const normLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 20), 300);
+  let catKey = (category || 'billboard').toLowerCase();
+  if (catKey === 'billboard_hot100') catKey = 'billboard';
+  if (catKey === 'spotify_billions') catKey = 'billions';
+  if (catKey === 'legends_rock_pop') catKey = 'legends';
+  if (catKey === 'free_legal_music') catKey = 'indie';
+  if (catKey === 'top_100_global' || catKey === 'top_global') catKey = 'top_global';
+
+  const cacheKey = `${catKey}_${normLimit}`;
+  const cached = liveChartsCache.get(cacheKey);
+  if (cached && (Date.now() - cached.timestamp < CHARTS_CACHE_TTL_MS)) {
+    return cached.data;
+  }
+
+  let remoteUrl = null;
+  let categoryTitle = 'Tendências Mundiais';
+  let categorySubtitle = 'As melhores músicas em alta resolução';
+  let categoryIcon = 'trophy';
+
+  if (catKey === 'top_global') {
+    remoteUrl = `https://api.deezer.com/chart/0/tracks?limit=${normLimit}`;
+    categoryTitle = 'Top 100 Mundial (Tempo Real)';
+    categorySubtitle = 'As músicas mais tocadas e em alta no planeta neste exato momento';
+    categoryIcon = 'globe';
+  } else if (catKey === 'billboard') {
+    remoteUrl = `https://api.deezer.com/playlist/1313621735/tracks?limit=${normLimit}`;
+    categoryTitle = 'Billboard Hot 100';
+    categorySubtitle = 'Top 100 oficial das paradas de sucesso mundiais sem limite de faixas';
+    categoryIcon = 'trophy';
+  } else if (catKey === 'billions') {
+    remoteUrl = `https://api.deezer.com/playlist/11054879542/tracks?limit=${normLimit}`;
+    categoryTitle = 'Spotify Billions Club (1B+)';
+    categorySubtitle = 'As faixas mais ouvidas da história que ultrapassaram 1 bilhão a 4 bilhões de streams';
+    categoryIcon = 'sparkles';
+  } else if (catKey === 'legends') {
+    remoteUrl = `https://api.deezer.com/playlist/1306931615/tracks?limit=${normLimit}`;
+    categoryTitle = 'Lendas do Rock & Pop';
+    categorySubtitle = 'Os 100 maiores clássicos da história da música mundial';
+    categoryIcon = 'crown';
+  }
+
+  if (remoteUrl) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(remoteUrl, { signal: controller.signal });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const json = await res.json();
+        const rawTracks = Array.isArray(json.data) ? json.data : [];
+        if (rawTracks.length > 0) {
+          const mappedTracks = rawTracks.map((t, idx) => mapDeezerChartTrack(t, idx, catKey, categoryTitle));
+          const responseData = {
+            success: true,
+            id: catKey,
+            title: categoryTitle,
+            subtitle: categorySubtitle,
+            description: `${categorySubtitle} (${mappedTracks.length} faixas completas disponíveis)`,
+            icon: categoryIcon,
+            totalTracks: mappedTracks.length,
+            tracks: mappedTracks
+          };
+          liveChartsCache.set(cacheKey, { timestamp: Date.now(), data: responseData });
+          return responseData;
+        }
+      }
+    } catch (err) {
+      console.warn(`[MusicService] Consulta remota de charts (${catKey}) falhou, usando acervo local:`, err.message);
+    }
+  }
+
+  // Fallback seguro usando o catálogo estático curado
+  const localData = getGlobalCharts(category);
+  return localData;
 }
 
 /**
@@ -2405,6 +2771,7 @@ module.exports = {
   getAlbumDetailsAndTracks,
   getTopTracksByGenre,
   getGlobalCharts,
+  fetchGlobalCharts,
   generateLegalPlatformLinks,
   searchTracks,
   searchArtists,

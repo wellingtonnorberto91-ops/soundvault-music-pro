@@ -1006,12 +1006,12 @@ async function searchAndShowArtists(query) {
 }
 
 /**
- * Carrega tendências globais e charts mundiais por categoria
- * @param {'billboard_hot100'|'spotify_billions'|'legends_rock_pop'|'free_legal_music'} category 
+ * Carrega tendências globais e charts mundiais por categoria (sem limitação de 20 faixas)
+ * @param {'billboard_hot100'|'top_100_global'|'spotify_billions'|'legends_rock_pop'|'free_legal_music'} category 
  */
 async function loadGlobalCharts(category = 'billboard_hot100') {
   AppState.activeChartsCategory = category;
-  showLoading('Carregando ranking global oficial e faixas curadas...');
+  showLoading('Carregando ranking global completo e sem limites de faixas...');
 
   const chips = document.querySelectorAll('.chart-chip');
   chips.forEach(c => {
@@ -1019,15 +1019,16 @@ async function loadGlobalCharts(category = 'billboard_hot100') {
   });
 
   try {
-    const res = await fetch(`/api/charts/global?category=${encodeURIComponent(category)}`);
+    const res = await fetch(`/api/charts/global?category=${encodeURIComponent(category)}&limit=100`);
     const json = await res.json();
     if (json.success && Array.isArray(json.tracks)) {
       AppState.trackList = json.tracks;
       if (DOM.resultsTitle) {
-        DOM.resultsTitle.innerHTML = `<i data-lucide="trophy" class="section-icon"></i> ${json.title}`;
+        const iconName = json.icon || 'trophy';
+        DOM.resultsTitle.innerHTML = `<i data-lucide="${iconName}" class="section-icon"></i> ${json.title}`;
       }
       if (DOM.resultsSubtitle) {
-        DOM.resultsSubtitle.textContent = json.description;
+        DOM.resultsSubtitle.textContent = json.description || `${json.tracks.length} faixas completas disponíveis sem limitação`;
       }
       if (DOM.resultsViewModeBar) DOM.resultsViewModeBar.style.display = 'none';
       if (DOM.discographyFilterBar) DOM.discographyFilterBar.style.display = 'none';

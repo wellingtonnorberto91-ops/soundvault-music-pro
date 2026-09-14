@@ -856,16 +856,23 @@ router.get('/stream/yt/:videoId', async (req, res) => {
 
 /**
  * GET /api/charts/global
- * Retorna as coleções de tendências e paradas mundiais (Billboard, Billions Club, Lendas, Independentes)
+ * Retorna as coleções de tendências e paradas mundiais (Billboard, Billions Club, Lendas, Independentes, Top 100 Mundial)
+ * Suporta parâmetro 'limit' (padrão: 100, sem limitação de 20 faixas)
  */
-router.get('/charts/global', (req, res) => {
+router.get('/charts/global', async (req, res) => {
   try {
     const category = req.query.category || 'billboard_hot100';
-    const chartsData = musicService.getGlobalCharts(category);
+    const limit = parseInt(req.query.limit || '100', 10);
+    const chartsData = await musicService.fetchGlobalCharts(category, limit);
     res.json(chartsData);
   } catch (error) {
     console.error('Erro na rota /api/charts/global:', error);
-    res.status(500).json({ success: false, error: error.message });
+    try {
+      const fallback = musicService.getGlobalCharts(req.query.category || 'billboard_hot100');
+      res.json(fallback);
+    } catch (fallbackErr) {
+      res.status(500).json({ success: false, error: error.message });
+    }
   }
 });
 
