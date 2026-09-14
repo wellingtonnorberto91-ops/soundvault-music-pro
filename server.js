@@ -11,7 +11,7 @@ const apiRoutes = require('./src/routes/api');
 const { ensureMusicFolderExists } = require('./src/services/downloadService');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3030;
 
 // Garante que o diretório de músicas existe
 const musicDir = ensureMusicFolderExists();

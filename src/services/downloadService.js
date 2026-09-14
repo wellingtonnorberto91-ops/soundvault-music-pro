@@ -531,7 +531,7 @@ async function executeTrackDownload(trackInfo, fileName, filePath, downloadId) {
   // Disparo assíncrono de nivelamento para rádio / pendrive caso habilitado pelo usuário
   try {
     const broadcastService = require('./broadcastService');
-    if (broadcastService && broadcastService.isAutoProcessOnDownloadEnabled()) {
+    if (!trackInfo.skipBroadcast && broadcastService && broadcastService.isAutoProcessOnDownloadEnabled()) {
       broadcastService.processAudioForBroadcast(filePath).then(rep => {
         console.log(`[DownloadService] Faixa "${fileName}" automaticamente nivelada e enviada para o pendrive: ${rep.outputFile}`);
       }).catch(err => {
@@ -906,7 +906,7 @@ async function getTrackLyrics(target, optArtist, optTitle) {
       }
     }
   } catch (err) {
-    console.warn(`[DownloadService] LRCLib lookup falhou para ${safeName}:`, err.message);
+    // Falha silenciosa de rede/DNS/SSL (ex: bloqueios por OpenDNS ou falta de conexão)
   }
 
   // 2. Fallback Lyrics.ovh
@@ -928,7 +928,7 @@ async function getTrackLyrics(target, optArtist, optTitle) {
       }
     }
   } catch (ovhErr) {
-    console.warn(`[DownloadService] Lyrics.ovh lookup falhou para ${safeName}:`, ovhErr.message);
+    // Falha silenciosa de rede/DNS/SSL
   }
 
   return {
@@ -996,9 +996,25 @@ function deleteDownloadedTrack(fileName) {
   const safeName = path.basename(fileName);
   const targetPath = path.join(MUSIC_FOLDER, safeName);
 
-  if (fs.existsSync(targetPath)) {
-    fs.unlinkSync(targetPath);
-    return true;
+  if (!fs.existsSync(targetPath)) {
+    return false;
+  }
+
+  // Tenta excluir com retentativas e backoff para contornar bloqueios transitórios (EBUSY/EPERM no Windows)
+  const maxRetries = 10;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      fs.unlinkSync(targetPath);
+      return true;
+    } catch (err) {
+      if ((err.code === 'EBUSY' || err.code === 'EPERM') && attempt < maxRetries) {
+        // Pausa síncrona curta de 200ms antes da próxima tentativa
+        const waitUntil = Date.now() + 200;
+        while (Date.now() < waitUntil) {}
+      } else {
+        throw err;
+      }
+    }
   }
   return false;
 }

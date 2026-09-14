@@ -174,7 +174,10 @@ async function runTests() {
   await test('10. Download de Áudio (salvamento e integridade do arquivo)', async () => {
     assert(queenTrack, 'Faixa de teste necessária');
     
-    const res = await downloadService.downloadTrackToFolder(queenTrack);
+    const res = await downloadService.downloadTrackToFolder({
+      ...queenTrack,
+      skipBroadcast: true
+    });
     assert.strictEqual(res.status, 'completed', 'Status deve ser completed');
     assert(fs.existsSync(res.filePath), `Arquivo ${res.fileName} deve existir fisicamente`);
     
@@ -248,6 +251,9 @@ async function runTests() {
 
   // 15. Teste de Limpeza e Exclusão do Arquivo de Teste
   await test('15. Exclusão de arquivo de teste e integridade', async () => {
+    // Breve pausa para liberação de handles de arquivo no sistema operacional
+    await new Promise(resolve => setTimeout(resolve, 600));
+
     downloadedFiles.forEach(f => {
       const filePath = path.join(downloadService.MUSIC_FOLDER, f);
       if (fs.existsSync(filePath)) {

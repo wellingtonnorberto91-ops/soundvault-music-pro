@@ -10,18 +10,34 @@ const http = require('http');
 
 let mainWindow = null;
 let serverProcess = null;
-const PORT = process.env.PORT || 3000;
-
-/**
- * Verifica se o servidor backend já está rodando
- */
+const PORT = process.env.PORT || 3030;
+ 
+ /**
+  * Verifica se o servidor backend SoundVault já está rodando
+  * Valida tanto o status HTTP 200 quanto a resposta JSON da API para evitar colisões com outros servidores
+  */
 function checkServerRunning(port) {
   return new Promise((resolve) => {
     const req = http.get(`http://localhost:${port}/api/genres`, (res) => {
-      resolve(res.statusCode === 200);
+      const contentType = res.headers['content-type'] || '';
+      if (res.statusCode === 200 && contentType.includes('application/json')) {
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            resolve(Boolean(data && data.success === true));
+          } catch {
+            resolve(false);
+          }
+        });
+      } else {
+        // Se retornou página HTML (como Vite/React) ou status diferente de 200, não é o backend do SoundVault!
+        resolve(false);
+      }
     });
     req.on('error', () => resolve(false));
-    req.setTimeout(1000, () => {
+    req.setTimeout(1500, () => {
       req.destroy();
       resolve(false);
     });

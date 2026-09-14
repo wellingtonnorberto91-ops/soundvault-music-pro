@@ -480,3 +480,31 @@ Comando de Execução: `node test/api.test.js`
 
 ---
 *Memorial registrado e atualizado continuamente em 08/09/2026.*
+
+---
+
+## 📅 Fase 25: Resiliência de Concorrência no Windows (EBUSY/EPERM), Isolamento da Porta 3030 e Validação Estrita do Electron (14/09/2026)
+
+### 🎯 Arquitetura & Implementação Realizada:
+1. **Isolamento de Porta de Rede (Porta 3030):**
+   - Atualização da porta padrão de `3000` para `3030` em `server.js`, `.env` e `.env.example`.
+   - Elimina colisões com ferramentas de frontend (ex: Vite, Create-React-App, Next.js) e servidores de desenvolvimento comuns que utilizam a porta 3000 por padrão.
+
+2. **Validação Inteligente e Estrita de Servidor no Electron (`main.electron.js`):**
+   - O método `checkServerRunning` agora valida não apenas se a porta responde com status HTTP 200, mas também se o cabeçalho `content-type` contém `application/json` e se o corpo retornado em `GET /api/genres` possui `{ success: true }`.
+   - Impede que o container do Electron carregue por engano uma aplicação SPA alheia ou página de erro caso outra aplicação esteja respondendo em HTTP.
+
+3. **Resiliência contra Travamentos de Arquivos no Windows (NTFS File Locks):**
+   - No método `deleteDownloadedTrack` de `src/services/downloadService.js`, adicionado mecanismo de retentativas síncronas com backoff inteligente (até 10 tentativas com intervalo de 200ms) contra códigos `EBUSY` e `EPERM`.
+   - Resolve problemas clássicos do Windows onde o handle de áudio ou antivírus mantém o arquivo `.mp3` temporariamente preso logo após o download ou reprodução.
+
+4. **Tratamento Silencioso de Consultas de Letras:**
+   - Fallbacks resilientes para falhas de rede/DNS na busca de letras (`LRCLib` e `Lyrics.ovh`), evitando poluição de logs no terminal em cenários offline ou com bloqueios de DNS.
+
+5. **Ajustes na Suíte de Testes Automatizados (31/31 Passaram - 100% Sucesso):**
+   - Adicionado parâmetro `skipBroadcast: true` no teste 10 para evitar disparo de processamentos concorrentes desnecessários durante os testes unitários.
+   - Adicionado delay de liberação de handles de 600ms antes do teste de exclusão (teste 15), garantindo integridade e aprovação em ambientes Windows.
+   - Suíte homologada com todos os 31 testes passando com sucesso absoluto.
+
+---
+*Memorial registrado e atualizado continuamente em 14/09/2026.*
